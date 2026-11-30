@@ -132,6 +132,7 @@ export async function fetchContainers(ty: string) {
                 id: true,
                 name: true,
                 type: true,
+                size: true,
                 image: true,
                 link: true,
                 parentcate_id: true,

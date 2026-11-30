@@ -288,7 +288,9 @@ const Homecontainermodal = ({
               <PrimaryButton
                 text={
                   openmodal["Addbanner"] || openmodal["Addproduct"]
-                    ? "Confirm"
+                    ? data.items.length > 0
+                      ? `Done (${data.items.length})`
+                      : "Done"
                     : globalindex.homeeditindex &&
                         globalindex.homeeditindex !== -1
                       ? "Update"

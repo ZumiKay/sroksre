@@ -37,17 +37,12 @@ import { useScreenSize } from "@/src/context/CustomHook";
 export interface SelectOption {
   label: string;
   value: string | number;
-  /** CSS color shown as a swatch next to the label */
   color?: string;
 }
 
 export type LoadOptionsResult =
   SelectOption[] | { options: SelectOption[]; hasMore?: boolean };
 
-/**
- * Adapts a server result for `loadOptions`. A full page means there may be
- * more, which shows the "Load more" button.
- */
 export const pagedResult = (
   res: { success?: boolean; data?: SelectOption[] } | null | undefined,
   limit: number,
@@ -61,28 +56,18 @@ interface CommonProps {
   /** Accessible name when there is no visible label */
   ariaLabel?: string;
   placeholder?: string;
-  /** Static options. Ignored when `loadOptions` is given. */
   options?: SelectOption[];
-  /**
-   * Fetch options from the server. `limit` grows by `pageSize` each time the
-   * user presses "Load more"; return `{ options, hasMore }` to enable it.
-   */
   loadOptions?: (query: string, limit: number) => Promise<LoadOptionsResult>;
-  /** Load options as soon as it opens, before anything is typed */
   searchOnEmpty?: boolean;
   pageSize?: number;
-  /** Show a search box. Defaults to on for async or long option lists. */
   searchable?: boolean;
   isLoading?: boolean;
   isRequired?: boolean;
   isDisabled?: boolean;
-  /** Show an ✕ that clears the value */
   isClearable?: boolean;
-  /** Submit the value with a native form under this name */
+  labelEnd?: string;
   name?: string;
   size?: "sm" | "md" | "lg";
-  /** Extra content after the label, e.g. an "Optional" badge */
-  labelEnd?: ReactNode;
   isInvalid?: boolean;
   errorMessage?: string;
   className?: string;
@@ -90,11 +75,8 @@ interface CommonProps {
 
 interface SingleProps extends CommonProps {
   selectionMode?: "single";
-  /** A value, or the option itself (needed when options load from the server) */
   value?: string | number | SelectOption | null;
-  /** `value` is "" when cleared */
   onChange: (value: string, option?: SelectOption) => void;
-  /** Add a "None" option that clears the value */
   allowNone?: boolean;
   noneLabel?: string;
 }
@@ -120,9 +102,10 @@ const SIZE_CLASSES = {
 };
 
 /**
- * One select for the whole app: single or multi, static or server search.
- * Opens as a popover on desktop and as a centered modal on phones.
+ * Selection component for variaty of use
+ * @param props - SelectFieldProps
  */
+
 export function SelectField(props: SelectFieldProps) {
   const {
     label,
@@ -163,8 +146,6 @@ export function SelectField(props: SelectFieldProps) {
   const searchable =
     props.searchable ?? (isAsync || options.length >= SEARCH_THRESHOLD);
 
-  // ---------- selected value(s) ----------
-
   const selectedOptions: SelectOption[] = (() => {
     if (props.selectionMode === "multiple") return props.value;
     const v = props.value;
@@ -178,8 +159,6 @@ export function SelectField(props: SelectFieldProps) {
   const selectedKeys = new Set(selectedOptions.map((o) => key(o.value)));
   const hasValue = selectedOptions.length > 0;
   const showInvalid = invalid || !!props.isInvalid;
-
-  // ---------- options shown in the list ----------
 
   const visibleOptions = ((): SelectOption[] => {
     if (isAsync) return remoteOptions;
@@ -196,8 +175,6 @@ export function SelectField(props: SelectFieldProps) {
     return filtered;
   })();
 
-  // ---------- server search ----------
-
   const runSearch = useEffectEvent(async (q: string, take: number) => {
     if (!loadOptions) return;
     setSearching(true);
@@ -213,8 +190,6 @@ export function SelectField(props: SelectFieldProps) {
     }
   });
 
-  // Depends on `isAsync`, not `loadOptions`: callers pass inline functions,
-  // which would otherwise refetch on every render.
   useEffect(() => {
     if (!isAsync || !open) return;
     const q = query.trim();
@@ -226,15 +201,11 @@ export function SelectField(props: SelectFieldProps) {
     return () => clearTimeout(timer);
   }, [isAsync, open, query, limit, searchOnEmpty]);
 
-  // ---------- open / close ----------
-
   const handleOpenChange = (next: boolean) => {
     if (isDisabled) return;
     if (next) {
       const el = triggerRef.current;
       setTriggerWidth(el?.offsetWidth);
-      // Render inside a parent modal so it stays interactive and above it.
-      // ".modal__container" is the app's own <Modal>, which has a high z-index.
       const appModal =
         el?.closest<HTMLElement>(".modal__container") ?? undefined;
       setPortalContainer(
@@ -251,8 +222,6 @@ export function SelectField(props: SelectFieldProps) {
     setOpen(next);
   };
 
-  // ---------- changes ----------
-
   const handleSelectionChange = (keys: Selection) => {
     if (keys === "all") return;
     const next = new Set([...keys].map(String));
@@ -260,7 +229,6 @@ export function SelectField(props: SelectFieldProps) {
 
     if (props.selectionMode !== "multiple") {
       const [picked] = next;
-      // Tapping the current value again leaves it as is
       if (picked !== undefined) {
         if (picked === NONE_KEY) props.onChange("");
         else {
@@ -304,8 +272,6 @@ export function SelectField(props: SelectFieldProps) {
       : isAsync || query.trim()
         ? "No results"
         : "No options";
-
-  // ---------- pieces shared by the popover and the modal ----------
 
   const swatch = (color?: string) =>
     color ? (
@@ -394,8 +360,6 @@ export function SelectField(props: SelectFieldProps) {
     </>
   );
 
-  // ---------- trigger ----------
-
   const triggerContent: ReactNode = isMulti ? (
     hasValue ? (
       chips(false)
@@ -476,8 +440,6 @@ export function SelectField(props: SelectFieldProps) {
         </div>
       )}
 
-      {/* Clicks inside the portaled list still bubble through React to our
-          parents; stop them so "click outside to close" handlers ignore them */}
       <div className="relative w-full" onClick={(e) => e.stopPropagation()}>
         {isMobile ? (
           <>

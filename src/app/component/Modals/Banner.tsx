@@ -370,7 +370,7 @@ export const BannerModal = memo(function BannerModal({
               <span className="text-xs text-slate-500">
                 {banner.size === "small"
                   ? "Best at 1:1 or 4:3"
-                  : "Best at 16:9 or 4:3"}
+                  : "16:9, at least 1920×1080"}
               </span>
             </button>
           )}
@@ -493,7 +493,7 @@ const SIZE_OPTIONS: Option[] = [
   {
     value: "normal",
     label: "Normal",
-    description: "Full width, 16:9",
+    description: "Full width and slideshows, 16:9",
     icon: faExpand,
   },
   {

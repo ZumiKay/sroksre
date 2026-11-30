@@ -111,7 +111,12 @@ export default function CropImage({
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
   const [scale, setScale] = useState(1);
   const [rotate, setRotate] = useState(0);
-  const [aspect, setAspect] = useState<number | undefined>(ratio);
+  // Normal banners are used in slideshows, which are always 16:9
+  const lockedAspect =
+    type === "createbanner" && bannerSubtype === "normal" ? 16 / 9 : undefined;
+  const [aspect, setAspect] = useState<number | undefined>(
+    lockedAspect ?? ratio,
+  );
   const [imgSrc, setImgSrc] = useState(img);
   const [imageLoading, setImageLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
@@ -130,13 +135,8 @@ export default function CropImage({
         ];
       } else if (bannerSubtype === "normal") {
         // Normal banners: standard web formats
-        return [
-          { label: "16:9 (Recommended)", value: 16 / 9, recommended: true },
-          { label: "4:3 (Recommended)", value: 4 / 3, recommended: true },
-          { label: "16:10", value: 16 / 10 },
-          { label: "3:2", value: 3 / 2 },
-          { label: "1:1", value: 1 },
-        ];
+        // Normal banners: fixed 16:9 (slideshows and full-width banners)
+        return [{ label: "16:9", value: 16 / 9, recommended: true }];
       } else {
         // Large / hero banners: wide cinematic formats
         return [
@@ -445,57 +445,67 @@ export default function CropImage({
                 }
               />
             </div>
-            {aspect && (
-              <div className="w-full h-fit flex flex-col gap-y-3">
-                <label
-                  htmlFor="aspect-select"
-                  className="text-base font-bold text-gray-800 flex items-center gap-2"
-                >
-                  <svg
-                    className="w-5 h-5 text-green-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+            {lockedAspect ? (
+              <p className="w-full rounded-xl bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">
+                <strong>Aspect ratio locked to 16:9.</strong> Normal banners are
+                used in slideshows and banner sections, which always show images
+                at 16:9.
+              </p>
+            ) : (
+              aspect && (
+                <div className="w-full h-fit flex flex-col gap-y-3">
+                  <label
+                    htmlFor="aspect-select"
+                    className="text-base font-bold text-gray-800 flex items-center gap-2"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z"
-                    />
-                  </svg>
-                  Aspect Ratio
-                </label>
-                <SelectField
-                  ariaLabel="Aspect Ratio"
-                  placeholder="Choose a ratio"
-                  value={aspect}
-                  options={apsectratio}
-                  onChange={handleAspectRatio}
-                />
-              </div>
+                    <svg
+                      className="w-5 h-5 text-green-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z"
+                      />
+                    </svg>
+                    Aspect Ratio
+                  </label>
+                  <SelectField
+                    ariaLabel="Aspect Ratio"
+                    placeholder="Choose a ratio"
+                    value={aspect}
+                    options={apsectratio}
+                    onChange={handleAspectRatio}
+                  />
+                </div>
+              )
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleToggleAspectClick}
-            className="w-full max-w-md h-14 rounded-xl font-bold text-base bg-linear-to-r from-green-500 to-emerald-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+          {!lockedAspect && (
+            <button
+              type="button"
+              onClick={handleToggleAspectClick}
+              className="w-full max-w-md h-14 rounded-xl font-bold text-base bg-linear-to-r from-green-500 to-emerald-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
-              />
-            </svg>
-            {aspect ? "Enable Custom Aspect Ratio" : "Select Aspect Ratio"}
-          </button>
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
+                />
+              </svg>
+              {aspect ? "Enable Custom Aspect Ratio" : "Select Aspect Ratio"}
+            </button>
+          )}
 
           {/* Recommended ratios info box */}
           <div className="w-full bg-linear-to-r from-blue-50 to-purple-50 rounded-xl border-2 border-blue-200 p-4">
@@ -561,15 +571,15 @@ export default function CropImage({
                   {type === "createbanner" && bannerSubtype === "normal" && (
                     <>
                       <p>
-                        • <strong>16:9</strong> - Standard for website headers
-                        and sliders
+                        • <strong>16:9 only</strong> - Used in slideshows and
+                        full-width banners
                       </p>
                       <p>
-                        • <strong>4:3</strong> - Classic format, works across
-                        most layouts
+                        • Upload at least <strong>1920×1080</strong> so it stays
+                        sharp on large screens
                       </p>
                       <p className="text-gray-600 italic mt-2">
-                        16:9 ensures full coverage on desktop and mobile
+                        Keep text and faces away from the edges
                       </p>
                     </>
                   )}
