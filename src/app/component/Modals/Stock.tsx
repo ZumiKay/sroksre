@@ -3,7 +3,7 @@ import {
   useGlobalStore,
 } from "@/src/context/GlobalContext";
 import { errorToast, successToast } from "../Loading";
-import Modal from "../Modals";
+import { Modal } from "../Modals";
 import { ApiRequest } from "@/src/context/CustomHook";
 import { motion } from "framer-motion";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -51,7 +51,14 @@ export const UpdateStockModal = ({
     setopenmodal((prev) => ({ ...prev, [closename]: false }));
   };
   return (
-    <Modal closestate={closename}>
+    <Modal
+      open
+      bare
+      classNames={{ base: "w-full max-w-2xl" }}
+      onPageChange={(open) =>
+        !open && setopenmodal((prev) => ({ ...prev, [closename]: false }))
+      }
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}

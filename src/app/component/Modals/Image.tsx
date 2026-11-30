@@ -7,7 +7,7 @@ import { InputFileUpload } from "../Button";
 import CropImage from "../Cropimage";
 import { upload } from "@vercel/blob/client";
 import { type PutBlobResult } from "@vercel/blob";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import Image from "next/image";
 
 // Constants
@@ -444,7 +444,7 @@ export const ImageUpload = (props: imageuploadprops) => {
     [],
   );
   return (
-    <SecondaryModal
+    <Modal
       onPageChange={() => handleCancel()}
       closebtn
       open={openmodal.imageupload}
@@ -689,6 +689,6 @@ export const ImageUpload = (props: imageuploadprops) => {
           />
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };

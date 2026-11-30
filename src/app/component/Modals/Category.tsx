@@ -32,7 +32,7 @@ import {
   Delayloading,
   useScreenSize,
 } from "@/src/context/CustomHook";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { AddSubCategoryMenu } from "../ToggleMenu";
 import { Categorytype } from "../../api/categories/route";
 import { DateRangePicker, Input } from "@heroui/react";
@@ -152,13 +152,14 @@ export const Category = () => {
   const canCreate = category.name.length > 0 && !loading;
 
   return (
-    <SecondaryModal
+    <Modal
       open={openmodal.createCategory}
       size="4xl"
       onPageChange={(val) =>
         setopenmodal((prev) => ({ ...prev, createCategory: val }))
       }
       placement={isMobile ? "top-center" : isTablet ? "center" : undefined}
+      closebtn
     >
       <div className="category w-full flex flex-col gap-y-5 py-4">
         <ModalTitle
@@ -321,7 +322,7 @@ export const Category = () => {
           <EditCategory loading={loading} setloading={setloading} show={show} />
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 

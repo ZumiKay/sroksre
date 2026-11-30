@@ -9,7 +9,7 @@ import React, {
 import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
 import { DateTimePicker } from "@mui/x-date-pickers";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import {
   ApiRequest,
@@ -392,7 +392,7 @@ export const FilterMenu = ({
     globalindex.promotioneditindex !== -1 && isSetPromotion;
 
   return (
-    <SecondaryModal
+    <Modal
       open={openmodal.filteroption}
       size="xl"
       onPageChange={(val) =>
@@ -621,7 +621,7 @@ export const FilterMenu = ({
           </>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 

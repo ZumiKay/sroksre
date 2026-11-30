@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, useEffect, useState, useEffectEvent } from "react";
-import { SecondaryModal } from "@/src/app/component/Modals";
+import { Modal } from "@/src/app/component/Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import { DateTimePicker, LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -125,7 +125,7 @@ export const FilterMenu = ({
   const isFilter = type === "filter";
 
   return (
-    <SecondaryModal
+    <Modal
       size="4xl"
       open={open}
       closebtn
@@ -350,6 +350,6 @@ export const FilterMenu = ({
           )}
         </div>
       </LocalizationProvider>
-    </SecondaryModal>
+    </Modal>
   );
 };

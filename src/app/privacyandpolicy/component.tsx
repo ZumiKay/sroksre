@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useSearchParams, useRouter } from "next/navigation";
 import PrimaryButton from "../component/Button";
 import { SelectField } from "../component/SelectField";
-import { SecondaryModal } from "../component/Modals";
+import { Modal } from "../component/Modals";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faTrash,
@@ -321,7 +321,7 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
   };
 
   return (
-    <SecondaryModal
+    <Modal
       open={
         (openstate ? openmodal[openstate] : openmodal["addpolicy"]) as boolean
       }
@@ -542,7 +542,7 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
           </div>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 

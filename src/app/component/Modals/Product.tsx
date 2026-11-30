@@ -18,7 +18,7 @@ import PrimaryButton from "../Button";
 import ToggleMenu, { SearchAndMultiSelect } from "../ToggleMenu";
 import { Variantcontainer } from "./VariantModal";
 import { ImageUpload } from "./Image";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { ProductState, StockTypeEnum } from "@/src/types/product.type";
 import { ImageSection } from "./product/ImageSection";
 import { ProductInfoFields } from "./product/ProductInfoFields";
@@ -298,7 +298,7 @@ export function CreateProducts({
 
   return (
     <>
-      <SecondaryModal
+      <Modal
         open={openmodal.createProduct}
         size="full"
         placement="top"
@@ -443,7 +443,7 @@ export function CreateProducts({
             )}
           </div>
         </div>
-      </SecondaryModal>
+      </Modal>
     </>
   );
 }

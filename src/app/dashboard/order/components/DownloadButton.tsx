@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import PrimaryButton from "@/src/app/component/Button";
-import Modal from "@/src/app/component/Modals";
+import { Modal } from "@/src/app/component/Modals";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faDownload,
@@ -116,7 +116,12 @@ export const DownloadButton = () => {
       />
 
       {open && (
-        <Modal closestate="none" customZIndex={210}>
+        <Modal
+          open
+          bare
+          isDismissable={false}
+          classNames={{ base: "w-full max-w-sm" }}
+        >
           <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl overflow-hidden">
             {/* Header */}
             <div className="bg-linear-to-r from-emerald-500 to-teal-600 px-6 py-5 flex items-center justify-between">

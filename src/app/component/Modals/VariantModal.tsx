@@ -7,7 +7,7 @@ import { errorToast } from "../Loading";
 import { SubmitEvent, useEffect, useState, useCallback, useMemo, useEffectEvent } from "react";
 import { ApiRequest, Delayloading } from "@/src/context/CustomHook";
 import tinycolor from "tinycolor2";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import Variantimg from "../../../../public/Image/Variant.png";
 import Variantstockimg from "../../../../public/Image/Stock.png";
 import { ManageStockContainer } from "./VariantModalComponent";
@@ -843,7 +843,7 @@ export const Variantcontainer = ({
   };
 
   return (
-    <SecondaryModal
+    <Modal
       size="4xl"
       open={
         closename
@@ -1108,6 +1108,6 @@ export const Variantcontainer = ({
           </button>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };

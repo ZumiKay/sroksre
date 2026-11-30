@@ -1,108 +1,15 @@
 "use client";
 
-import { CSSProperties, FormHTMLAttributes, ReactNode, useEffect, useRef } from "react";
-import {
-  GlobalIndexState,
-  useGlobalStore,
-} from "@/src/context/GlobalContext";
+import { CSSProperties, FormHTMLAttributes, ReactNode, useEffect } from "react";
 import {
   ModalBody,
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Modal as Modals,
+  Modal as HeroModal,
 } from "@heroui/react";
 
-export default function Modal({
-  children,
-  customZIndex,
-  customwidth,
-  customheight,
-  minheight,
-  minwidth,
-  closestate,
-  bgblur,
-  action,
-}: {
-  children: ReactNode;
-  customZIndex?: number;
-  customwidth?: string;
-  customheight?: string;
-  minwidth?: string;
-  minheight?: string;
-  bgblur?: boolean;
-  action?: () => void;
-  closestate:
-    | "createProduct"
-    | "createBanner"
-    | "createCategory"
-    | "createPromotion"
-    | "createUser"
-    | "addsubcategory"
-    | "updatestock"
-    | "confirmmodal"
-    | "filteroption"
-    | "discount"
-    | "editprofile"
-    | "editsize"
-    | "none"
-    | string;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const setopenmodal = useGlobalStore((s) => s.setopenmodal);
-  const setglobalindex = useGlobalStore((s) => s.setglobalindex);
-  const globalindex = useGlobalStore((s) => s.globalindex);
-  const setalldata = useGlobalStore((s) => s.setalldata);
-
-  useEffect(() => {
-    document.body.style.overflowY = "hidden";
-    return () => {
-      document.body.style.overflowY = "auto";
-    };
-  }, []);
-
-  return (
-    <div
-      onClick={(e) => {
-        if (
-          ref.current &&
-          !ref.current.contains(e.target as Node) &&
-          closestate !== "none"
-        ) {
-          const updateIndex = Object.fromEntries(
-            Object.entries(globalindex).map(([key]) => [key, -1]),
-          ) as unknown as GlobalIndexState;
-          action?.();
-          setglobalindex(updateIndex);
-
-          if (closestate === "createCategory") {
-            setalldata((prev) => ({ ...prev, category: [] }));
-          }
-          setopenmodal((prev) => ({ ...prev, [closestate]: false }));
-        }
-      }}
-      style={{ zIndex: customZIndex, overflow: "hidden" }}
-      className={`modal__container z-50 fixed flex flex-col items-center justify-center left-0 top-0 w-full h-screen ${
-        bgblur ? "backdrop-blur-md" : ""
-      } `}
-    >
-      <div
-        ref={ref}
-        style={{
-          width: customwidth,
-          height: customheight,
-          minHeight: minheight,
-          minWidth: minwidth,
-        }}
-        className="w-1/2 h-1/2 max-small_phone:h-screen flex flex-col justify-center items-center"
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-interface SecondaryModalInterface {
+interface ModalProps {
   header?: () => ReactNode;
   children: ReactNode;
   footer?: (onClose: () => void) => ReactNode;
@@ -112,6 +19,19 @@ interface SecondaryModalInterface {
   style?: CSSProperties;
   scroll?: "normal" | "inside" | "outside";
   isForm?: FormHTMLAttributes<HTMLFormElement>;
+  /** Allow closing by clicking the backdrop or pressing Escape. Default true. */
+  isDismissable?: boolean;
+  /**
+   * Render children without the modal's own card (no background, shadow or
+   * body padding) for content that already draws its own panel.
+   */
+  bare?: boolean;
+  classNames?: {
+    wrapper?: string;
+    base?: string;
+    body?: string;
+    backdrop?: string;
+  };
   placement?:
     | "center"
     | "auto"
@@ -119,7 +39,7 @@ interface SecondaryModalInterface {
     | "top-center"
     | "bottom"
     | "bottom-center";
-  size:
+  size?:
     | "xs"
     | "sm"
     | "md"
@@ -131,7 +51,51 @@ interface SecondaryModalInterface {
     | "5xl"
     | "full";
 }
-export function SecondaryModal({
+const isTextField = (el: Element | null): el is HTMLElement =>
+  !!el &&
+  (el.tagName === "TEXTAREA" ||
+    (el.tagName === "INPUT" &&
+      !["checkbox", "radio", "button", "submit", "range", "file"].includes(
+        (el as HTMLInputElement).type,
+      )) ||
+    (el as HTMLElement).isContentEditable);
+
+/**
+ * On mobile the on-screen keyboard can cover the focused field inside a modal.
+ * Scroll the focused field into view once the keyboard has opened (the visual
+ * viewport shrinks), and again on focus for browsers that don't resize it.
+ */
+function useKeepFocusedFieldVisible(open: boolean) {
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reveal = (delay: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const el = document.activeElement;
+        if (isTextField(el) && el.closest("[role=dialog]")) {
+          el.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }, delay);
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (isTextField(e.target as Element)) reveal(300);
+    };
+    const onViewportResize = () => reveal(50);
+
+    document.addEventListener("focusin", onFocusIn);
+    window.visualViewport?.addEventListener("resize", onViewportResize);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", onFocusIn);
+      window.visualViewport?.removeEventListener("resize", onViewportResize);
+    };
+  }, [open]);
+}
+
+export function Modal({
   header,
   children,
   footer,
@@ -143,17 +107,33 @@ export function SecondaryModal({
   scroll,
   placement,
   isForm,
-}: SecondaryModalInterface) {
+  isDismissable = true,
+  bare = false,
+  classNames,
+}: ModalProps) {
+  useKeepFocusedFieldVisible(open);
+  const bodyClass = `overflow-y-auto ${bare ? "p-0 items-center" : ""} ${classNames?.body ?? ""}`;
   return (
-    <Modals
+    <HeroModal
       hideCloseButton={closebtn ? !closebtn : true}
-      size={size}
+      size={size ?? (bare ? "5xl" : "md")}
       isOpen={open}
-      placement={placement}
+      placement={placement ?? (bare ? "center" : undefined)}
       closeButton
       style={style}
       className="z-200 aria-hidden:false"
       scrollBehavior={scroll}
+      isDismissable={isDismissable}
+      isKeyboardDismissDisabled={!isDismissable}
+      classNames={{
+        wrapper: classNames?.wrapper,
+        backdrop: classNames?.backdrop,
+        base: `${
+          bare
+            ? "bg-transparent shadow-none w-auto max-w-[calc(100vw-0.5rem)]"
+            : ""
+        } ${classNames?.base ?? ""}`,
+      }}
       onOpenChange={(open) => {
         onPageChange?.(open);
       }}
@@ -168,18 +148,18 @@ export function SecondaryModal({
             )}
             {isForm ? (
               <form {...isForm}>
-                <ModalBody className="overflow-y-auto">{children}</ModalBody>
+                <ModalBody className={bodyClass}>{children}</ModalBody>
                 {footer && <ModalFooter>{footer(onClose)}</ModalFooter>}
               </form>
             ) : (
               <>
-                <ModalBody className="overflow-y-auto">{children}</ModalBody>
+                <ModalBody className={bodyClass}>{children}</ModalBody>
                 {footer && <ModalFooter>{footer(onClose)}</ModalFooter>}
               </>
             )}
           </>
         )}
       </ModalContent>
-    </Modals>
+    </HeroModal>
   );
 }

@@ -3,7 +3,7 @@ import type { VariantValueObjType } from "@/src/types/product.type";
 import React, { SubmitEvent, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Badge, Button, Input } from "@heroui/react";
-import Modal from "../../Modals";
+import { Modal } from "../../Modals";
 import { ModalOpenState } from "../types";
 import { PlusRoundSignIcon, TextBasedOptionIcon } from "../../svg/icons";
 import { UseVariantManagerReturn } from "./hooks/useVariantManager";
@@ -83,7 +83,7 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
     return (
       <>
         {open.addoption && (
-          <Modal closestate="none" customZIndex={150}>
+          <Modal open bare isDismissable={false}>
             <form
               onSubmit={onUpdateOption}
               className="addoption w-85 max-smallest_phone:w-75 h-fit bg-white p-6 flex flex-col gap-y-6 items-center justify-start rounded-2xl shadow-xl border border-gray-200"

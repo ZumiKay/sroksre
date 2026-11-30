@@ -8,7 +8,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { ChangeEvent, SubmitEvent, useEffect, useState, useEffectEvent } from "react";
 import { BlurLoading, errorToast, infoToast, successToast } from "../Loading";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import dayjs from "dayjs";
 import type { ProductState } from "@/src/types/product.type";
 import { parseAbsoluteToLocal } from "@internationalized/date";
@@ -212,7 +212,7 @@ export const CreatePromotionModal = ({
   const hasBanner = !!(promotion.banner?.id || promotion.banner_id);
 
   return (
-    <SecondaryModal
+    <Modal
       onPageChange={(val) =>
         !isPickDate &&
         setopenmodal((prev) => ({ ...prev, createPromotion: val }))
@@ -370,7 +370,7 @@ export const CreatePromotionModal = ({
           setreloaddata={setreloaddata}
         />
       )}
-    </SecondaryModal>
+    </Modal>
   );
 };
 
@@ -511,7 +511,7 @@ export const DiscountModals = () => {
   const isSingle = globalindex.promotionproductedit !== -1;
 
   return (
-    <SecondaryModal
+    <Modal
       size="md"
       open={openmodal.discount}
       onPageChange={(val) => !val && closeModal()}
@@ -565,6 +565,6 @@ export const DiscountModals = () => {
           </button>
         </div>
       </form>
-    </SecondaryModal>
+    </Modal>
   );
 };

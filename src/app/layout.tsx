@@ -19,6 +19,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  // Android Chrome: shrink the layout viewport when the keyboard opens so
+  // fixed/dvh elements (modals) resize instead of being covered.
+  interactiveWidget: "resizes-content",
   themeColor: "#ffffff",
 };
 

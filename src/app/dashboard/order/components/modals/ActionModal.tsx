@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { SelectField } from "@/src/app/component/SelectField";
-import Modal, { SecondaryModal } from "@/src/app/component/Modals";
+import { Modal } from "@/src/app/component/Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import { Allstatus } from "@/src/types/order.type";
 import {
@@ -71,7 +71,7 @@ export const ActionModal = ({
   const handleClose = () => setclose();
 
   return (
-    <SecondaryModal size="lg" open={isOpen} onPageChange={handleClose} closebtn>
+    <Modal size="lg" open={isOpen} onPageChange={handleClose} closebtn>
       <div className="w-full flex flex-col">
         {/* ── Header ── */}
         <div className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-gray-100">
@@ -122,7 +122,7 @@ export const ActionModal = ({
           )}
         </div>
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 
@@ -436,10 +436,11 @@ export const OrderAlert = ({ settype, oid, close }: OrderAlertProps) => {
 
   return (
     <Modal
-      closestate="discount"
-      customZIndex={120}
-      customheight="auto"
-      customwidth="320px"
+      open
+      bare
+      isDismissable={!loading}
+      classNames={{ base: "w-[320px]" }}
+      onPageChange={(open) => !open && settype("none")}
     >
       <div className="w-full bg-white rounded-2xl p-6 flex flex-col items-center gap-5">
         {/* Warning icon */}

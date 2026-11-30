@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import PrimaryButton from "../component/Button";
 import { SelectField } from "../component/SelectField";
 import { useGlobalStore } from "@/src/context/GlobalContext";
-import { SecondaryModal } from "../component/Modals";
+import { Modal } from "../component/Modals";
 import { useRouter, useSearchParams } from "next/navigation";
 import { filtervaluetype, getFilterValue } from "./action";
 import type { PromotionProduct } from "./data-fetching";
@@ -292,7 +292,7 @@ export const FilterContainer = ({
   };
 
   return (
-    <SecondaryModal
+    <Modal
       size="4xl"
       placement="top"
       open={openmodal.filteroption}
@@ -438,7 +438,7 @@ export const FilterContainer = ({
           />
         </div>
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 

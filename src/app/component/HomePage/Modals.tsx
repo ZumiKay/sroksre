@@ -3,7 +3,7 @@
 import { ChangeEvent, useState, useCallback, useMemo, useEffect } from "react";
 import PrimaryButton from "../Button";
 import { TextInput } from "../FormComponent";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import {
   ContainerType,
   Containertype,
@@ -203,7 +203,7 @@ const Homecontainermodal = ({
   return (
     <>
       {openmodal.createBanner && <BannerModal />}
-      <SecondaryModal
+      <Modal
         size="5xl"
         open={openmodal["homecontainer"] as boolean}
         onPageChange={(val) => {
@@ -318,7 +318,7 @@ const Homecontainermodal = ({
             />
           </div>
         </div>
-      </SecondaryModal>
+      </Modal>
     </>
   );
 };

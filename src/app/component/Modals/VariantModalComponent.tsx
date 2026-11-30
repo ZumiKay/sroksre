@@ -8,7 +8,7 @@ import {
   Variantcontainertype,
 } from "./VariantModal";
 import { errorToast, successToast } from "../Loading";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { CirclePicker, ChromePicker } from "react-color";
 import type { ColorResult } from "react-color";
 import { Button, Chip, Input } from "@heroui/react";
@@ -1188,7 +1188,7 @@ export const ColorSelectModal = React.memo(
           </span>
         </button>
         {open && (
-          <SecondaryModal
+          <Modal
             open={open}
             size={isMobile ? "full" : "3xl"}
             placement={isMobile ? "top" : "center"}
@@ -1278,7 +1278,7 @@ export const ColorSelectModal = React.memo(
               </div>
 
               {colorpicker && (
-                <SecondaryModal
+                <Modal
                   onPageChange={setcolorpicker}
                   footer={() => {
                     return (
@@ -1320,10 +1320,10 @@ export const ColorSelectModal = React.memo(
                       onChange={handleHexCodeChange}
                     />
                   </div>
-                </SecondaryModal>
+                </Modal>
               )}
             </form>
-          </SecondaryModal>
+          </Modal>
         )}
       </>
     );

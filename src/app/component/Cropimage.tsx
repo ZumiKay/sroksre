@@ -18,7 +18,7 @@ import { useDebounceEffect } from "../../context/CustomHook";
 
 import "react-image-crop/dist/ReactCrop.css";
 import { SelectField } from "./SelectField";
-import { SecondaryModal } from "./Modals";
+import { Modal } from "./Modals";
 import { errorToast } from "./Loading";
 import { Imgurl } from "./Modals/Image";
 
@@ -303,7 +303,7 @@ export default function CropImage({
     }
   }, []);
   return (
-    <SecondaryModal
+    <Modal
       open={open}
       size="full"
       onPageChange={(val) => setclose(val)}
@@ -783,6 +783,6 @@ export default function CropImage({
           )}
         </div>
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 }

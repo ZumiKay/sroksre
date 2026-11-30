@@ -1,6 +1,6 @@
 "use client";
 
-import Modal from "../Modals";
+import { Modal } from "../Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import { motion } from "framer-motion";
 import { Orderpricetype } from "@/src/types/order.type";
@@ -100,9 +100,14 @@ export default function SearchContainer({ isMobile }: { isMobile: boolean }) {
 
   return (
     <Modal
-      closestate="searchcon"
-      customwidth="100vw"
-      customheight={isMobile ? "100vh" : "70vh"}
+      open
+      bare
+      placement="top"
+      classNames={{
+        base: `w-screen max-w-full m-0 sm:m-0 ${isMobile ? "h-dvh" : "h-[70vh]"}`,
+        body: "h-full items-stretch",
+      }}
+      onPageChange={(open) => !open && handleClose()}
     >
       <motion.div
         initial={{ y: -500, height: 40 }}

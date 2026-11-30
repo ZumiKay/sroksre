@@ -26,7 +26,7 @@ import {
 } from "../../severactions/actions";
 import { ApiRequest, useEffectOnce } from "@/src/context/CustomHook";
 import { errorToast, successToast } from "../Loading";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { SelectField, pagedResult } from "../SelectField";
 import { ImageUpload } from "./Image";
 import { DeleteTempImage } from "../../dashboard/inventory/varaint_action";
@@ -246,7 +246,7 @@ export const BannerModal = memo(function BannerModal({
   const hasImage = banner.image?.url?.length > 0;
 
   return (
-    <SecondaryModal
+    <Modal
       open={openmodal.createBanner}
       size="full"
       placement="center"
@@ -485,7 +485,7 @@ export const BannerModal = memo(function BannerModal({
           setreloaddata={setreloaddata}
         />
       )}
-    </SecondaryModal>
+    </Modal>
   );
 });
 

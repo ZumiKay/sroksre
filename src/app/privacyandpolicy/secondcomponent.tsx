@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "@heroui/react";
 import { SelectField } from "../component/SelectField";
-import Modal from "../component/Modals";
+import { Modal } from "../component/Modals";
 import React, { useState } from "react";
 import { showtype } from "../api/policy/route";
 import { ApiRequest, useScreenSize } from "@/src/context/CustomHook";
@@ -27,7 +27,7 @@ export const Showtypemodal = ({
   const router = useRouter();
   const [values, setValues] = React.useState(value ?? new Set([""]));
   const [loading, setloading] = useState(false);
-  const { isTablet, isMobile } = useScreenSize();
+  const { isMobile } = useScreenSize();
 
   const handleUpdatePolicy = async () => {
     setloading(true);
@@ -50,9 +50,12 @@ export const Showtypemodal = ({
 
   return (
     <Modal
-      customwidth={isMobile ? "100vw" : isTablet ? "90vw" : ""}
-      closestate="showtype"
-      customZIndex={200}
+      open
+      bare
+      classNames={{ base: "w-full max-w-2xl" }}
+      onPageChange={(open) =>
+        !open && setopenmodal((prev) => ({ ...prev, showtype: false }))
+      }
     >
       <div className="w-full h-full bg-white rounded-lg p-3 flex flex-col gap-y-5">
         <h3 className="text-2xl font-bold">Set Policy For Display</h3>

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import Modal from "../Modals";
+import { Modal } from "../Modals";
 import PrimaryButton from "../Button";
 import {
   useGlobalStore,
@@ -233,7 +233,12 @@ export const ConfirmModal = () => {
   );
 
   return (
-    <Modal closestate={loading ? "none" : "confirmmodal"} customZIndex={200}>
+    <Modal
+      open
+      bare
+      isDismissable={!loading}
+      onPageChange={(open) => !open && onReject()}
+    >
       <div className="relative flex flex-col items-center gap-y-6 bg-white w-[320px] rounded-2xl p-8 shadow-xl overflow-hidden">
         {/* Loading overlay */}
         {loading && (
@@ -373,7 +378,11 @@ export const Alertmodal = () => {
     }));
   };
   return (
-    <Modal closestate="discount">
+    <Modal
+      open
+      bare
+      onPageChange={(open) => !open && handleClose()}
+    >
       <div className="alertmodal_container flex flex-col items-center gap-y-10 w-fit h-fit min-w-75 p-5 bg-white rounded-lg">
         <h1 className="text-xl font-bold text-center w-full break-all">
           {openmodal.alert.text}
@@ -414,7 +423,12 @@ export const PrimaryConfirmModal = ({
   const handleReject = useCallback(() => actions.no(), [actions]);
 
   return (
-    <Modal closestate={loading ? "none" : "confirmmodal"} customZIndex={200}>
+    <Modal
+      open
+      bare
+      isDismissable={!loading}
+      onPageChange={(open) => !open && handleReject()}
+    >
       <div className="relative flex flex-col items-center gap-y-6 bg-white w-[320px] rounded-2xl p-8 shadow-xl overflow-hidden">
         {/* Loading overlay */}
         {loading && (

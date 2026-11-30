@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, Input } from "@heroui/react";
-import Modal from "../../Modals";
+import { Modal } from "../../Modals";
 import { SelectField } from "../../SelectField";
 import { ChangeEvent, useState } from "react";
 import { RGBColor, SketchPicker } from "react-color";
@@ -343,10 +343,10 @@ export const AddTemplateModal = ({
   };
   return (
     <Modal
-      closestate="none"
-      customwidth="20%"
-      minwidth="280px"
-      customheight="600px"
+      open
+      bare
+      isDismissable={false}
+      classNames={{ base: "w-[20%] min-w-[280px] h-[600px]" }}
     >
       <div className="w-full h-full bg-white flex flex-col gap-y-6 p-6 relative rounded-2xl">
         <h3 className="text-xl font-bold text-gray-900">Template</h3>

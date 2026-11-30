@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SecondaryModal } from "@/src/app/component/Modals";
+import { Modal } from "@/src/app/component/Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import { formatDate } from "@/src/app/component/EmailTemplate";
 import { AllorderStatus } from "../../page";
@@ -113,7 +113,7 @@ export const DetailModal = ({
   };
 
   return (
-    <SecondaryModal
+    <Modal
       size="3xl"
       open={openmodal[close] as boolean}
       onPageChange={setclose}
@@ -277,6 +277,6 @@ export const DetailModal = ({
           )}
         </div>
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };

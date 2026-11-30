@@ -1,7 +1,7 @@
 "use client";
 
 import { Checkoutproductcard } from "@/src/app/component/Checkout";
-import { SecondaryModal } from "@/src/app/component/Modals";
+import { Modal } from "@/src/app/component/Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import { Productordertype } from "@/src/types/order.type";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -23,7 +23,7 @@ export const OrderProductDetailsModal = ({
   const productCount = filteredProducts.length;
 
   return (
-    <SecondaryModal
+    <Modal
       size="5xl"
       open={openmodal[close] as boolean}
       onPageChange={setclose}
@@ -84,6 +84,6 @@ export const OrderProductDetailsModal = ({
           )}
         </div>
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };

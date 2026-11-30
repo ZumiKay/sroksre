@@ -134,8 +134,8 @@ export const SlideShow = (props: bannerprops) => {
       <div className="control_item h-fit min-h-15 w-full flex flex-row justify-between items-center bg-linear-to-r from-gray-800 via-gray-700 to-gray-800 flex-wrap px-4 py-2 shadow-lg">
         {props.data[currentSlide].link && (
           <Button
-            className="bg-linear-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold max-w-md rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-            size="lg"
+            className="bg-slate-500 text-white font-bold max-w-md rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+            size="sm"
             onPress={() =>
               router.replace(props.data[currentSlide].link as string)
             }
@@ -158,15 +158,15 @@ export const SlideShow = (props: bannerprops) => {
             </span>
           </Button>
         )}
-        <div className="indicator justify-end w-full flex flex-row gap-x-2 pr-2">
+        <div className="indicator justify-end w-full flex flex-row gap-x-5 pr-2">
           {props.data.map((data, idx) => (
             <div
               key={idx}
               onClick={() => handleIndicatorClick(idx)}
-              className="w-12.5 h-12.5 flex flex-col justify-center cursor-pointer group"
+              className="w-24 h-12.5 flex flex-col justify-center cursor-pointer group"
             >
               <Image
-                className={`object-cover w-11 h-11 rounded-lg transition-all duration-300 ${
+                className={`object-cover w-24 h-11 rounded-lg transition-all duration-300 ${
                   currentSlide === idx
                     ? "border-3 border-blue-400 ring-2 ring-blue-300 ring-offset-2 ring-offset-gray-800 shadow-lg scale-110"
                     : "border-2 border-gray-600 opacity-60 hover:opacity-100 hover:border-gray-400 hover:scale-105"
@@ -189,6 +189,7 @@ export const SlideShow = (props: bannerprops) => {
         </div>
       </div>
       <div
+        hidden
         className="w-fit h-fit absolute top-[45%] cursor-pointer left-2 sm:left-4 transition-all opacity-70 hover:scale-110 hover:opacity-100 active:scale-95 z-10"
         onClick={() => handleNavigate("prev")}
       >
@@ -209,6 +210,7 @@ export const SlideShow = (props: bannerprops) => {
         </div>
       </div>
       <div
+        hidden
         className="w-fit h-fit absolute top-[45%] cursor-pointer right-2 sm:right-4 transition-all opacity-70 hover:scale-110 hover:opacity-100 active:scale-95 z-10"
         onClick={() => handleNavigate("next")}
       >

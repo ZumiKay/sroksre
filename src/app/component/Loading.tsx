@@ -3,7 +3,7 @@
 import { toast, ToastOptions } from "react-toastify";
 import "../globals.css";
 import { CSSProperties } from "react";
-import Modal from "./Modals";
+import { Modal } from "./Modals";
 import { CircularProgress } from "@heroui/react";
 
 export default function LoadingIcon() {
@@ -88,7 +88,7 @@ export const infoToast = (message: string, onClose?: () => void) => {
 
 export const ContainerLoading = () => {
   return (
-    <Modal closestate="none" customZIndex={299}>
+    <Modal open bare isDismissable={false}>
       <div className="flex flex-col items-center justify-center gap-5 bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl px-10 py-10 w-fit min-w-[180px] sm:min-w-[220px]">
         <CircularProgress
           size="lg"

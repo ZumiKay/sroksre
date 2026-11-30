@@ -19,7 +19,7 @@ import {
   useDetectKeyboardOpen,
   useScreenSize,
 } from "@/src/context/CustomHook";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 
 import {
   FormControl,
@@ -138,7 +138,7 @@ export const Createusermodal = ({
     }));
   };
   return (
-    <SecondaryModal
+    <Modal
       size="5xl"
       open={openmodal.createUser}
       onPageChange={(val) => {
@@ -347,7 +347,7 @@ export const Createusermodal = ({
           </div>
         </form>
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 export interface editprofiledata {
@@ -537,7 +537,7 @@ export const EditProfile = ({
   };
 
   return (
-    <SecondaryModal
+    <Modal
       size={isMobile ? "full" : "2xl"}
       open={openmodal.editprofile}
       onPageChange={(val) =>
@@ -650,6 +650,6 @@ export const EditProfile = ({
           </>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
