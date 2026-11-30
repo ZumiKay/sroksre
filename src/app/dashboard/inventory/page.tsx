@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useMemo,
   useEffectEvent,
+  useRef,
 } from "react";
 import { redirect, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -58,7 +59,12 @@ import {
 } from "./utils/apiBuilder";
 import useCheckSession from "@/src/hooks/useCheckSession";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faSearch, faXmark } from "@fortawesome/free-solid-svg-icons";
+import {
+  faChevronUp,
+  faSearch,
+  faSliders,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
 
 // Loaded only when an admin opens a product's stock editor. The `loading`
 // option gives it its own Suspense boundary; without one, the first open
@@ -156,6 +162,29 @@ export default function Inventory() {
     expired,
     promoids,
   });
+
+  // The toolbar scrolls away with the page; once it's out of view a floating
+  // button can pin it under the navbar so there's no need to scroll back up.
+  const headerEndRef = useRef<HTMLDivElement>(null);
+  const [headerOutOfView, setHeaderOutOfView] = useState(false);
+  const [headerPinned, setHeaderPinned] = useState(false);
+  useEffect(() => {
+    const el = headerEndRef.current;
+    if (!el) return;
+    const NAVBAR = 60;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const scrolledPast =
+          !entry.isIntersecting && entry.boundingClientRect.top < NAVBAR;
+        setHeaderOutOfView(scrolledPast);
+        // Back where the toolbar naturally sits: no need to keep it pinned
+        if (!scrolledPast) setHeaderPinned(false);
+      },
+      { rootMargin: `-${NAVBAR}px 0px 0px 0px` },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const [searchInput, setSearchInput] = useState(name ?? "");
   // Maps category/subcategory IDs → names for chip display (kept separate to avoid ID collisions)
@@ -927,7 +956,11 @@ export default function Inventory() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className="inventory_header bg-white/95 backdrop-blur-xs sticky z-30 top-13.75 w-full h-full p-3 md:p-4 border-b-2 border-gray-200 shadow-md"
+            className={`inventory_header bg-white/95 backdrop-blur-xs z-30 w-full h-full p-3 md:p-4 border-b-2 border-gray-200 shadow-md ${
+              headerPinned
+                ? "sticky top-[var(--navbar-height,60px)] transition-[top] duration-200"
+                : "relative"
+            }`}
           >
             <InventoryHeader
               type={type}
@@ -956,6 +989,26 @@ export default function Inventory() {
               onViewModeChange={setViewMode}
             />
           </motion.div>
+          {/* Marks where the toolbar ends in the page flow */}
+          <div ref={headerEndRef} aria-hidden className="w-full h-px" />
+
+          {headerOutOfView && (
+            <button
+              type="button"
+              onClick={() => setHeaderPinned((prev) => !prev)}
+              aria-label={headerPinned ? "Hide toolbar" : "Show toolbar"}
+              aria-pressed={headerPinned}
+              className="fixed bottom-6 right-6 max-small_phone:bottom-4 max-small_phone:right-4 z-40 h-12 pl-4 pr-5 max-small_phone:w-12 max-small_phone:p-0 justify-center rounded-full bg-slate-900 text-white text-sm font-semibold shadow-lg shadow-slate-900/20 flex items-center gap-2 hover:bg-slate-800 active:scale-95 transition"
+            >
+              <FontAwesomeIcon
+                icon={headerPinned ? faChevronUp : faSliders}
+                className="text-sm"
+              />
+              <span className="max-small_phone:hidden">
+                {headerPinned ? "Hide toolbar" : "Show toolbar"}
+              </span>
+            </button>
+          )}
 
           {/* Search + Filter chips */}
           <div className="w-[95%] max-smallest_phone:w-full mt-6 flex flex-col gap-3">

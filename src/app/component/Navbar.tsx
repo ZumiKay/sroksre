@@ -48,7 +48,11 @@ import {
   PromotionInitialize,
   useGlobalStore,
 } from "@/src/context/GlobalContext";
-import { ApiRequest, useScreenSize } from "@/src/context/CustomHook";
+import {
+  ApiRequest,
+  isTouchOrPhoneWidth,
+  useScreenSize,
+} from "@/src/context/CustomHook";
 import { errorToast, infoToast } from "./Loading";
 import { useDataRefresh } from "@/src/hooks/useDataRefresh";
 import { CheckedNotification } from "../severactions/notification_action";
@@ -97,12 +101,75 @@ export default function Navbar({
     initialNotificationCount,
   );
 
-  const { isMobile } = useScreenSize();
+  const { isMobile, isTablet } = useScreenSize();
+  // Compact-on-scroll covers all phones (< 768px), including large ones like
+  // the Pro Max models that are wider than `isMobile`'s 432px cutoff.
+  const isPhoneWidth = isMobile || isTablet;
   const socket = useSocket();
 
   const router = useRouter();
   const navref = useRef<HTMLElement | HTMLImageElement>(null);
   const notiref = useRef<HTMLDivElement>(null);
+
+  // Mobile: collapse to a logo-only bar on scroll down; first tap expands it.
+  const [compact, setcompact] = useState(false);
+  const scrollAnchor = useRef(0);
+  // Menus and overlays render inside <nav>; never collapse while one is open,
+  // or the tap-to-expand handler would swallow taps meant for them.
+  const overlayOpen =
+    categories ||
+    profile ||
+    cart ||
+    opennotification ||
+    !!openmodal?.searchcon ||
+    !!openmodal?.homecontainer;
+  const isCompact = isPhoneWidth && compact && !overlayOpen;
+
+  useEffect(() => {
+    if (!isPhoneWidth) return;
+    scrollAnchor.current = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const y = window.scrollY;
+        if (y <= 8) {
+          // Back at the top: show the full bar again
+          scrollAnchor.current = 0;
+          setcompact(false);
+        } else if (y - scrollAnchor.current > 40) {
+          scrollAnchor.current = y;
+          setcompact(true);
+        } else if (y < scrollAnchor.current) {
+          // Scrolling up: measure the next downward scroll from here
+          scrollAnchor.current = y;
+        }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [isPhoneWidth]);
+
+  // Let sticky elements elsewhere (e.g. the inventory toolbar) sit right
+  // under the navbar whatever its current height.
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--navbar-height",
+      isCompact ? "40px" : "60px",
+    );
+  }, [isCompact]);
+
+  // While compact, the first tap only expands the bar; it doesn't reach the
+  // logo or anything else underneath.
+  const handleCompactTap = (e: React.MouseEvent) => {
+    if (!isCompact) return;
+    e.preventDefault();
+    e.stopPropagation();
+    scrollAnchor.current = window.scrollY;
+    setcompact(false);
+  };
 
   // Initialize cart total from server-side data
   useEffect(() => {
@@ -182,10 +249,18 @@ export default function Navbar({
 
   return (
     <>
-      <nav className="navbar__container sticky top-0 z-50 w-full h-15 bg-[#F3F3F3] flex flex-row justify-between items-center">
+      <nav
+        onClickCapture={handleCompactTap}
+        aria-label={isCompact ? "Tap to show the full menu" : undefined}
+        className={`navbar__container sticky top-0 z-50 w-full bg-[#F3F3F3] flex flex-row items-center transition-[height] duration-200 ease-out ${
+          isCompact ? "h-10 justify-center cursor-pointer" : "h-15 justify-between"
+        }`}
+      >
         {categories && <CategoriesContainer setopen={setcategories} />}
 
-        <div className="first_section  w-1/2 h-full flex items-center pl-3">
+        <div
+          className={`first_section w-1/2 h-full flex items-center pl-3 ${isCompact ? "hidden" : ""}`}
+        >
           <Image
             className="menu_icon w-7.5 h-7.5 object-fill transition rounded-md"
             onClick={() => {
@@ -211,16 +286,24 @@ export default function Navbar({
             }
           />
         </div>
-        <div className="second_section  w-full h-fit relative top-2 flex justify-center">
+        <div
+          className={`second_section w-full h-fit relative flex justify-center transition-[top] duration-200 ${isCompact ? "top-0" : "top-2"}`}
+        >
           <Image
             src={Logo}
             alt="logo"
-            className="Logo w-25 h-12.5 max-small_phone:w-17.5 max-small_phone:[30px] object-contain grayscale"
+            className={`Logo object-contain grayscale transition-all duration-200 ${
+              isCompact
+                ? "w-14 h-7"
+                : "w-25 h-12.5 max-small_phone:w-17.5 max-small_phone:[30px]"
+            }`}
             priority={true}
             onClick={() => router.push("/")}
           />
         </div>
-        <div className="third_section  w-1/2 h-full flex flex-row gap-x-10 max-small_phone:gap-x-3 items-center justify-end pr-5 max-small_phone:pr-2">
+        <div
+          className={`third_section w-1/2 h-full flex flex-row gap-x-10 max-small_phone:gap-x-3 items-center justify-end pr-5 max-small_phone:pr-2 ${isCompact ? "hidden" : ""}`}
+        >
           <Image
             src={Search}
             alt="search"
@@ -346,7 +429,6 @@ const CategoriesContainer = (props: {
 }) => {
   const [allcate, setallcate] = useState<Array<CateogoryState>>();
   const [loading, setloading] = useState(false);
-  const { isMobile } = useScreenSize();
   const router = useRouter();
   const { setopen } = props;
 
@@ -376,7 +458,7 @@ const CategoriesContainer = (props: {
   const go = (url: string) => {
     router.push(url);
     router.refresh();
-    if (isMobile) setopen(false);
+    if (isTouchOrPhoneWidth()) setopen(false);
   };
 
   // Auto-filled lists (popular, latest) show as quick links; the rest as columns

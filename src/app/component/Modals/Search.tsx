@@ -104,6 +104,7 @@ export default function SearchContainer({ isMobile }: { isMobile: boolean }) {
       bare
       placement="top"
       classNames={{
+        wrapper: "p-0 sm:p-0",
         base: `w-screen max-w-full m-0 sm:m-0 ${isMobile ? "h-dvh" : "h-[70vh]"}`,
         body: "h-full items-stretch",
       }}

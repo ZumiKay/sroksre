@@ -212,6 +212,14 @@ export const Delayloading = async (
   await Promise.race([loadingTimeout, operationPromise]);
 };
 
+/**
+ * True on phones of any size (< 768px wide) and on touch-only devices such as
+ * tablets. Read at event time, e.g. to close a menu after a tap.
+ */
+export const isTouchOrPhoneWidth = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(max-width: 767px), (hover: none)").matches;
+
 export const useScreenSize = () => {
   const [screenSize, setScreenSize] = useState({
     isMobile: false,

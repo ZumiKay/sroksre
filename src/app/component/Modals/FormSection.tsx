@@ -50,10 +50,18 @@ export function IconTile({
 }
 
 /** Modal title and one-line explanation. */
-export function ModalTitle({ title, subtitle }: { title: string; subtitle: string }) {
+export function ModalTitle({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle: string;
+}) {
   return (
     <div className="pb-4 border-b border-slate-200">
-      <h3 className="text-xl font-semibold tracking-tight text-slate-900">{title}</h3>
+      <h3 className="text-xl font-semibold tracking-tight text-slate-900">
+        {title}
+      </h3>
       <p className="text-sm text-slate-500 mt-1">{subtitle}</p>
     </div>
   );
@@ -75,7 +83,11 @@ export function SectionCard({
     <section className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col gap-y-4">
       <div>
         <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-          <FontAwesomeIcon icon={icon} className="text-xs text-slate-400" aria-hidden="true" />
+          <FontAwesomeIcon
+            icon={icon}
+            className="text-xs text-slate-400"
+            aria-hidden="true"
+          />
           {title}
         </h4>
         {hint && <p className="text-xs text-slate-500 mt-1">{hint}</p>}
@@ -109,7 +121,7 @@ export function OptionGroup({
       <div
         role="radiogroup"
         aria-label={label}
-        className={`grid gap-2 max-small_phone:grid-cols-1 ${
+        className={`grid gap-2 max-large_phone:grid-cols-1 ${
           options.length >= 4
             ? "grid-cols-2 md:grid-cols-4"
             : options.length === 3
@@ -135,15 +147,21 @@ export function OptionGroup({
               <span
                 aria-hidden="true"
                 className={`inline-flex items-center justify-center shrink-0 w-8 h-8 rounded-lg text-sm transition-colors ${
-                  selected ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"
+                  selected
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-500"
                 }`}
               >
                 <FontAwesomeIcon icon={option.icon} />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-slate-900">{option.label}</span>
+                <span className="block text-sm font-semibold text-slate-900">
+                  {option.label}
+                </span>
                 {option.description && (
-                  <span className="block text-xs text-slate-500 mt-0.5">{option.description}</span>
+                  <span className="block text-xs text-slate-500 mt-0.5">
+                    {option.description}
+                  </span>
                 )}
               </span>
             </button>

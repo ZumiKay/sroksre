@@ -95,6 +95,44 @@ function useKeepFocusedFieldVisible(open: boolean) {
   }, [open]);
 }
 
+type Placement = NonNullable<ModalProps["placement"]>;
+type Align = "start" | "center" | "end";
+
+// [phone, sm+] vertical alignment of each HeroUI placement
+const PLACEMENT_ALIGN: Record<Placement, [Align, Align]> = {
+  auto: ["end", "center"],
+  center: ["center", "center"],
+  top: ["start", "start"],
+  "top-center": ["start", "center"],
+  bottom: ["end", "end"],
+  "bottom-center": ["end", "center"],
+};
+const ALIGN_MARGIN: Record<Align, string> = {
+  start: "mt-0 mb-auto",
+  center: "my-auto",
+  end: "mt-auto mb-0",
+};
+const SM_ALIGN_MARGIN: Record<Align, string> = {
+  start: "sm:mt-0 sm:mb-auto",
+  center: "sm:my-auto",
+  end: "sm:mt-auto sm:mb-0",
+};
+
+/**
+ * HeroUI positions the dialog with flex `align-items` (center/end). When the
+ * dialog is taller than the screen, that overflows past the TOP edge where it
+ * can't be scrolled to, hiding the header and close button. Align the wrapper
+ * to the top and position with auto margins instead: identical when the dialog
+ * fits, and it starts at the top (fully scrollable) when it doesn't.
+ */
+function overflowSafeAlignment(placement: Placement) {
+  const [phone, desktop] = PLACEMENT_ALIGN[placement];
+  return {
+    wrapper: "items-start sm:items-start py-1 sm:py-16",
+    base: `${ALIGN_MARGIN[phone]} ${SM_ALIGN_MARGIN[desktop]}`,
+  };
+}
+
 export function Modal({
   header,
   children,
@@ -113,12 +151,19 @@ export function Modal({
 }: ModalProps) {
   useKeepFocusedFieldVisible(open);
   const bodyClass = `overflow-y-auto ${bare ? "p-0 items-center" : ""} ${classNames?.body ?? ""}`;
+  const resolvedSize = size ?? (bare ? "5xl" : "md");
+  const resolvedPlacement: Placement = placement ?? (bare ? "center" : "auto");
+  // "full" fills the screen and "inside" scrolls its body, so neither overflows
+  const align =
+    resolvedSize !== "full" && scroll !== "inside"
+      ? overflowSafeAlignment(resolvedPlacement)
+      : { wrapper: "", base: "" };
   return (
     <HeroModal
       hideCloseButton={closebtn ? !closebtn : true}
-      size={size ?? (bare ? "5xl" : "md")}
+      size={resolvedSize}
       isOpen={open}
-      placement={placement ?? (bare ? "center" : undefined)}
+      placement={resolvedPlacement}
       closeButton
       style={style}
       className="z-200 aria-hidden:false"
@@ -126,9 +171,9 @@ export function Modal({
       isDismissable={isDismissable}
       isKeyboardDismissDisabled={!isDismissable}
       classNames={{
-        wrapper: classNames?.wrapper,
+        wrapper: `${align.wrapper} ${classNames?.wrapper ?? ""}`,
         backdrop: classNames?.backdrop,
-        base: `${
+        base: `${align.base} ${
           bare
             ? "bg-transparent shadow-none w-auto max-w-[calc(100vw-0.5rem)]"
             : ""

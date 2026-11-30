@@ -4,6 +4,7 @@ import Image, { StaticImageData } from "next/image";
 import PrimaryButton from "./Button";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faArrowRight,
   faCheck,
   faImage,
   faPercent,
@@ -81,6 +82,28 @@ const CardLinkPending = () => {
       <span className="w-8 h-8 rounded-full border-3 border-gray-300 border-t-gray-900 animate-spin" />
     </span>
   );
+};
+
+/** Admin card button that opens the product page */
+const ViewProductLink = ({ id }: { id: number }) => (
+  <Link
+    href={`/product/detail/${id}`}
+    className="relative z-2 inline-flex w-full items-center justify-center gap-2 h-9 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+  >
+    View product
+    <FontAwesomeIcon icon={faArrowRight} className="text-xs" />
+    <ViewProductPending />
+  </Link>
+);
+
+const ViewProductPending = () => {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span
+      aria-hidden
+      className="w-3.5 h-3.5 rounded-full border-2 border-slate-300 border-t-slate-700 animate-spin"
+    />
+  ) : null;
 };
 
 const Card = memo(function Card(props: cardprops) {
@@ -284,8 +307,9 @@ const Card = memo(function Card(props: cardprops) {
         `}
     >
       {/* The whole card opens the product, except while picking products
-          for a promotion */}
-      {!promotion.selectproduct && props.id && (
+          for a promotion. Admins get a "View product" button instead, so a
+          tap on a phone can reveal the edit menu without leaving the page. */}
+      {!promotion.selectproduct && !props.isAdmin && props.id && (
         <Link
           href={`/product/detail/${props.id}`}
           aria-label={props.name}
@@ -344,11 +368,19 @@ const Card = memo(function Card(props: cardprops) {
         </span>
       </div>
       <div className="card_detail w-full h-fit font-semibold flex flex-col justify-center gap-y-2 px-3 py-3 rounded-b-md text-sm">
-        <p className="card_info w-full max-w-100 h-fit text-lg line-clamp-2 group-hover:underline underline-offset-4">
+        <p
+          className={`card_info w-full max-w-100 h-fit text-lg line-clamp-2 underline-offset-4 ${
+            props.isAdmin ? "" : "group-hover:underline"
+          }`}
+        >
           {props.name.length > 0 ? props.name : "No Product Created"}
         </p>
 
         {hasDiscount ? showDiscountPrice : showOriginalPrice}
+
+        {props.isAdmin && !promotion.selectproduct && props.id ? (
+          <ViewProductLink id={props.id} />
+        ) : null}
       </div>
       {props.button && (
         <PrimaryButton type="button" text="Add To Cart" width={"100%"} />

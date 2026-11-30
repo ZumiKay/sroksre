@@ -38,11 +38,13 @@ export function ProductInfoSections({
 
       {rows.length > 0 && (
         <InfoSection title="Product details">
-          <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 text-sm">
+          <dl className="flex flex-col gap-4 text-sm">
             {rows.map((row, idx) => (
-              <div key={row.id ?? idx} className="contents">
-                <dt className="text-gray-500">{row.info_title}</dt>
-                <dd className="wrap-break-word font-medium text-gray-900">
+              <div key={row.id ?? idx} className="flex flex-col gap-1">
+                <dt className="wrap-break-word font-semibold text-gray-900">
+                  {row.info_title}
+                </dt>
+                <dd className="whitespace-pre-line wrap-break-word leading-relaxed text-gray-700">
                   {infoText(row.info_value[0])}
                 </dd>
               </div>

@@ -27,6 +27,8 @@ import { StockSection } from "./product/StockSection";
 import { DetailsModal } from "./product/DetailsModal";
 import { LoadingOverlay } from "./product/LoadingOverlay";
 import { CleanUpTempImage } from "../../product/utils";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPlus } from "@fortawesome/free-solid-svg-icons";
 
 const CreateProductsInitailize = async (
   asyncFunctions: Array<Promise<void | boolean> | boolean>,
@@ -148,6 +150,7 @@ export function CreateProducts({
   useEffect(() => {
     detailref.current?.scrollIntoView({
       behavior: "smooth",
+      block: "nearest",
     });
   }, [openmodal.productdetail]);
 
@@ -409,38 +412,39 @@ export function CreateProducts({
               onStocktypeChange={handleStocktypeChange}
             />
 
-            <div
-              className="toggleMenu_section w-full h-fit p-4 transition cursor-pointer 
-                  rounded-lg bg-linear-to-r from-gray-50 to-slate-50 
-                  border-2 border-gray-300 hover:border-blue-400 hover:shadow-md"
+            <ToggleMenu
+              name="Product Details"
+              hint="Extra information shown on the product page."
+              data={product.details}
+              isAdmin={true}
+              action={
+                !openmodal.productdetail && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setglobalindex((prev) => ({
+                        ...prev,
+                        productdetailindex: -1,
+                      }));
+                      setopenmodal((prev) => ({
+                        ...prev,
+                        productdetail: true,
+                      }));
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                    Add
+                  </button>
+                )
+              }
             >
-              <ToggleMenu
-                name="Product Details"
-                data={product.details}
-                isAdmin={true}
-              />
-            </div>
-            {!openmodal.productdetail ? (
-              <PrimaryButton
-                color="#0097FA"
-                text="Add more detail"
-                onClick={() => {
-                  setglobalindex((prev) => ({
-                    ...prev,
-                    productdetailindex: -1,
-                  }));
-                  setopenmodal({ ...openmodal, productdetail: true });
-                }}
-                type="button"
-                radius="10px"
-                width="100%"
-                height="35px"
-              />
-            ) : (
-              <div ref={detailref} className="w-full h-full">
-                <DetailsModal />
-              </div>
-            )}
+              {openmodal.productdetail && (
+                <div ref={detailref} className="w-full scroll-mt-4">
+                  <DetailsModal />
+                </div>
+              )}
+            </ToggleMenu>
           </div>
         </div>
       </Modal>
