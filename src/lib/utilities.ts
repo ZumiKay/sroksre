@@ -318,7 +318,7 @@ export const OrderReciptEmail = (body: string) => `
   <!--<![endif]-->
 </head>
 
-<body style="font-family: "Prompt", sans-serif; width: fit-content;">
+<body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: 'Prompt', sans-serif;">
    ${body}
 </body>
 

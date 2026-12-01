@@ -28,6 +28,7 @@ import {
   CloseVector,
   EditIcon,
   InventoryIcon,
+  NotificationIcon,
   OrderIcon,
   PencilEditIcon,
   ProfileIcon,
@@ -38,6 +39,10 @@ import useCheckSession from "@/src/hooks/useCheckSession";
 
 interface AccountMenuProps {
   setProfile: (value: SetStateAction<boolean>) => void;
+  /** Unread count, shown on the Notifications item */
+  notificationCount?: number;
+  /** When set, the menu shows a Notifications item */
+  onOpenNotifications?: () => void;
 }
 const AccountMenuItems = [
   {
@@ -77,7 +82,11 @@ const AccountMenuItems = [
   },
 ];
 
-export default function AccountMenu({ setProfile }: AccountMenuProps) {
+export default function AccountMenu({
+  setProfile,
+  notificationCount = 0,
+  onOpenNotifications,
+}: AccountMenuProps) {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const { handleCheckSession } = useCheckSession();
@@ -319,6 +328,27 @@ export default function AccountMenu({ setProfile }: AccountMenuProps) {
               </p>
             </div>
             <ul className="menu_container flex flex-col items-center w-full gap-y-3 mt-8 mb-8 px-6">
+              {onOpenNotifications && (
+                <li className="side_link w-full h-14 text-center rounded-xl transition-all duration-200">
+                  <button
+                    type="button"
+                    onClick={onOpenNotifications}
+                    className="w-full h-full flex flex-row items-center cursor-pointer gap-x-4 px-4 rounded-xl transition-all duration-200 hover:bg-linear-to-r hover:from-blue-50 hover:to-purple-50 hover:shadow-md hover:scale-[1.02] active:scale-[0.98] group"
+                  >
+                    <div className="transition-transform duration-200 group-hover:scale-110">
+                      <NotificationIcon />
+                    </div>
+                    <h3 className="text-base font-semibold text-gray-700 group-hover:text-gray-900">
+                      Notifications
+                    </h3>
+                    {notificationCount > 0 && (
+                      <span className="ml-auto min-w-6 h-6 px-1.5 grid place-items-center rounded-full bg-red-500 text-white text-xs font-bold">
+                        {notificationCount > 99 ? "99+" : notificationCount}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )}
               {filteredMenuItems.map((item) => (
                 <MenuItem
                   key={item.name}

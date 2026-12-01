@@ -7,7 +7,11 @@ import {
   VariantOptionsType,
   VariantPriceBreakdown,
 } from "@/src/types/order.type";
-import { Varianttype, VariantValueObjType } from "@/src/types/product.type";
+import {
+  Varianttype,
+  VariantTypeEnum,
+  VariantValueObjType,
+} from "@/src/types/product.type";
 
 export enum PAYPAL_STATUS_ENUM {
   approved = "APPROVED",
@@ -284,6 +288,7 @@ export const getVariantDetail = ({
         )
       : val) as never,
     price: finalPrice,
+    isColor: productvariant.option_type === VariantTypeEnum.color,
   };
 };
 

@@ -7,7 +7,6 @@ import {
   faBox,
   faCheck,
   faClock,
-  faFilter,
   faGrip,
   faLayerGroup,
   faList,
@@ -23,7 +22,6 @@ interface InventoryHeaderProps {
   itemTotal: number;
   lowstock: number;
   promoexpire: number;
-  hasActiveFilters: boolean;
   isPromotionSelection: boolean;
   isBannerSelection: boolean;
   isManagingBanner: boolean;
@@ -32,7 +30,6 @@ interface InventoryHeaderProps {
   isLoadingUpdate: boolean;
   viewMode: "card" | "list";
   onFilterChange: (value: string) => void;
-  onFilterClick: () => void;
   onLowStockClick: () => void;
   onDiscountClick: () => void;
   onAddBannerClick: () => void;
@@ -58,7 +55,6 @@ export const InventoryHeader: React.FC<InventoryHeaderProps> = ({
   itemTotal,
   lowstock,
   promoexpire,
-  hasActiveFilters,
   isPromotionSelection,
   isBannerSelection,
   isManagingBanner,
@@ -66,7 +62,6 @@ export const InventoryHeader: React.FC<InventoryHeaderProps> = ({
   isLoadingUpdate,
   viewMode,
   onFilterChange,
-  onFilterClick,
   onLowStockClick,
   onDiscountClick,
   onAddBannerClick,
@@ -180,13 +175,6 @@ export const InventoryHeader: React.FC<InventoryHeaderProps> = ({
           )}
         </button>
       )}
-
-      <ActionButton
-        icon={faFilter}
-        label="Filter"
-        color={hasActiveFilters ? "bg-slate-600" : "bg-blue-600"}
-        onClick={onFilterClick}
-      />
 
       <ViewModeToggle viewMode={viewMode} onChange={onViewModeChange} />
     </div>

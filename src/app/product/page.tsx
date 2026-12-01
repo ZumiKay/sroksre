@@ -265,6 +265,8 @@ export default async function ProductsPage({
           total={productList?.count ?? 0}
           pages={parseInt(parsed.page)}
           limit={parsed.limit}
+          requireSession={false}
+          loadingText="Loading products..."
         />
       )}
     </div>

@@ -10,7 +10,6 @@ import {
 import { Ordertype } from "@/src/types/order.type";
 import { confirmPayment, createPaypalOrder } from "@/src/app/checkout/action";
 import { useGlobalStore } from "@/src/context/GlobalContext";
-import { SendNotification, useSocket } from "@/src/context/SocketContext";
 import { errorToast, successToast } from "../Loading";
 import useCheckSession from "@/src/hooks/useCheckSession";
 
@@ -100,7 +99,6 @@ export function Paypalbutton({
   order: Ordertype;
 }) {
   const router = useRouter();
-  const socket = useSocket();
   const setcarttotal = useGlobalStore((s) => s.setcarttotal);
   const { handleCheckSession } = useCheckSession();
 
@@ -148,15 +146,7 @@ export function Paypalbutton({
         return;
       }
 
-      await SendNotification(
-        {
-          type: "New Order",
-          content: `Order #${orderId} has requested`,
-          checked: false,
-          link: `${process.env.NEXT_PUBLIC_BASE_URL}/dashboard/order?&q=${orderId}`,
-        },
-        socket,
-      );
+      // Admins get the live "new order" alert from the server (confirmPayment)
 
       successToast("Purchase Complete");
       router.replace(`/checkout?orderid=${encripyid}&step=4`);

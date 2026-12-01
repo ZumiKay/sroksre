@@ -33,6 +33,7 @@ import {
   SaveUserNotification,
 } from "@/src/lib/notification";
 import { generateInvoicePdf } from "../api/order/helper";
+import { orderPagePath } from "@/src/lib/siteUrl";
 import {
   capturePaypalOrder,
   getPaypalOrder,
@@ -435,7 +436,7 @@ async function finalizePaidOrder(order: Ordertype): Promise<void> {
       SaveNotification({
         type: "order",
         content: `New order #${orderId} has been placed`,
-        link: `/dashboard/order/${orderId}`,
+        link: orderPagePath(orderId),
         checked: false,
       }),
     ];
@@ -444,7 +445,7 @@ async function finalizePaidOrder(order: Ordertype): Promise<void> {
         SaveUserNotification(order.user.id, {
           type: "Order update",
           content: `Your order #${orderId} has been confirmed and is being processed`,
-          link: `/dashboard/order?q=${encodeURIComponent(orderId)}`,
+          link: orderPagePath(orderId),
           checked: false,
         }),
       );
@@ -462,7 +463,7 @@ async function finalizePaidOrder(order: Ordertype): Promise<void> {
           SaveNotification({
             type: "stock",
             content: `"${p.name}" is out of stock`,
-            link: `/dashboard/products/${p.id}`,
+            link: `/dashboard/inventory?ty=product&name=${encodeURIComponent(p.name)}`,
             checked: false,
           }),
         ),

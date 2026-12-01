@@ -7,6 +7,7 @@ import {
   totalpricetype,
 } from "@/src/types/order.type";
 import { VariantValueObjType } from "@/src/types/product.type";
+import { orderPagePath, siteUrl } from "@/src/lib/siteUrl";
 
 const isOrderSelectedVariantType = (
   details: unknown,
@@ -79,8 +80,9 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
   return (
     <div
       style={{
+        // No viewport height: mail clients make 100vh very tall, which left
+        // a large empty grey area under the receipt
         width: "100%",
-        minHeight: "100vh",
         backgroundColor: "#f5f5f5",
         padding: "20px 0",
         fontFamily: "Arial, Helvetica, sans-serif",
@@ -352,7 +354,7 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
               }}
             >
               <a
-                href={`${process.env.NEXT_PUBLIC_BASE_URL}/dashboard/order?q=${order.id}`}
+                href={siteUrl(orderPagePath(order.id ?? ""))}
                 style={{
                   display: "inline-block",
                   padding: "14px 40px",
@@ -412,7 +414,7 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
                   <tr>
                     <td style={{ padding: "5px 0" }}>
                       <a
-                        href={process.env.NEXT_PUBLIC_BASE_URL + "/contact"}
+                        href={siteUrl("/contact")}
                         style={{
                           fontSize: "15px",
                           fontWeight: "600",
@@ -427,10 +429,7 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
                   <tr>
                     <td style={{ padding: "5px 0" }}>
                       <a
-                        href={
-                          process.env.NEXT_PUBLIC_BASE_URL +
-                          "/privacyandpolicy?p=0"
-                        }
+                        href={siteUrl("/privacyandpolicy?p=0")}
                         style={{
                           fontSize: "15px",
                           fontWeight: "600",
@@ -445,9 +444,7 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
                   <tr>
                     <td style={{ padding: "5px 0" }}>
                       <a
-                        href={
-                          process.env.NEXT_PUBLIC_BASE_URL + "/privacyandpolicy"
-                        }
+                        href={siteUrl("/privacyandpolicy")}
                         style={{
                           fontSize: "15px",
                           fontWeight: "600",
@@ -940,7 +937,6 @@ export function CredentialEmail({
       backgroundColor: "#f4f4f4",
       padding: "20px",
       textAlign: "center" as const,
-      height: "100vh",
     },
     table: {
       maxWidth: "600px",
@@ -950,7 +946,6 @@ export function CredentialEmail({
       overflow: "hidden",
       boxShadow: "0px 4px 10px rgba(0, 0, 0, 0.1)",
       width: "100%",
-      height: "100%",
     },
     tableCell: {
       padding: "20px",

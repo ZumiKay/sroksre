@@ -1,3 +1,4 @@
+import { siteUrl } from "@/src/lib/siteUrl";
 import Prisma from "@/src/lib/prisma";
 import { calculateDiscountProductPrice } from "@/src/lib/utilities";
 import { format } from "date-fns";
@@ -343,7 +344,7 @@ export const generateBreadcrumbSchema = (
       "@type": "ListItem",
       position: index + 1,
       name: crumb.label,
-      item: `https://sroksre.com${crumb.href}`,
+      item: siteUrl(crumb.href),
     })),
   };
 };

@@ -19,6 +19,7 @@ const allAdminRoute: Map<string, methodtype[]> = new Map([
   ["/home/banner", ["GET"]],
   ["/home", ["POST", "PUT", "DELETE", "GET"]],
   ["/users/logout", ["DELETE"]],
+  ["/socket/token", ["GET"]],
 ]);
 
 const allPublicRoute: Map<string, methodtype[]> = new Map([
@@ -42,11 +43,8 @@ const userRoute: Map<string, methodtype[]> = new Map([
   ["/order", ["POST", "PUT", "GET", "DELETE"]],
   ["/order/cart", ["POST", "GET", "DELETE"]],
   ["/users/info", ["GET", "DELETE"]],
-  // Own notifications only; the handler scopes every query to the caller.
   ["/users/notification", ["GET", "DELETE"]],
-  // Two-factor setup; the handler itself requires an admin.
   ["/users/mfa", ["GET", "POST"]],
-  // Confirm a delete; the handler checks admin rights for "delete_users".
   ["/users/confirm", ["GET", "POST"]],
   ["/users/logout", ["DELETE"]],
 ]);

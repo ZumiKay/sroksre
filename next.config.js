@@ -11,7 +11,7 @@ const nextConfig = {
   productionBrowserSourceMaps: false,
   // Turbopack is the default bundler in Next.js 16; no extra config needed
   turbopack: {},
-  allowedDevOrigins: ["b323-96-9-79-116.ngrok-free.app"],
+  allowedDevOrigins: ["82cc-116-212-131-218.ngrok-free.app"],
   compiler: {
     // Production builds: strip console.log/info/warn/debug so internal data
     // never shows in the browser console or server logs. console.error stays

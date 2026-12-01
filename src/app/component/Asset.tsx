@@ -142,6 +142,29 @@ export const EditIcon = () => {
   );
 };
 
+export const NotificationIcon = () => {
+  return (
+    <svg
+      width="40"
+      height="40"
+      viewBox="0 0 50 50"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <circle cx="25" cy="5" r="4" fill="#495464" />
+      <path
+        d="M25 7C14.5 7 9 15 9 25V34L4.2 39.6C3 41 4 43 5.8 43H44.2C46 43 47 41 45.8 39.6L41 34V25C41 15 35.5 7 25 7Z"
+        fill="#495464"
+      />
+      <rect x="14" y="30" width="22" height="3" rx="1.5" fill="white" />
+      <path
+        d="M18.5 45.5H31.5C31.5 48 28.8 50 25 50C21.2 50 18.5 48 18.5 45.5Z"
+        fill="#495464"
+      />
+    </svg>
+  );
+};
+
 export const UserIcon = () => {
   return (
     <svg

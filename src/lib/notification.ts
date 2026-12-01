@@ -2,6 +2,8 @@ import Prisma from "@/src/lib/prisma";
 import { NotificationType } from "@/src/types/user.type";
 import { ActionReturnType } from "@/src/types/global.type";
 import { Allstatus } from "@/src/types/order.type";
+import { pushAdminNotification } from "@/src/lib/socketAuth";
+import { orderPagePath } from "@/src/lib/siteUrl";
 
 /**
  * Server-only notification writers.
@@ -31,6 +33,8 @@ export const SaveNotification = async (
         link: data.link,
       },
     });
+    // Live alert for admins who are online; saved either way
+    await pushAdminNotification(data);
     return { success: true };
   } catch (error) {
     console.log("Notify", error);
@@ -63,8 +67,7 @@ export const SaveUserNotification = async (
 export const ORDER_NOTIFICATION_TYPE = "Order update";
 
 /** Where a customer lands when opening an order notification ("My Orders"). */
-export const orderNotificationLink = (orderId: string) =>
-  `/dashboard/order?q=${encodeURIComponent(orderId)}`;
+export const orderNotificationLink = orderPagePath;
 
 const ORDER_STATUS_MESSAGE: Partial<Record<Allstatus, string>> = {
   [Allstatus.paid]: "has been confirmed and is being processed",

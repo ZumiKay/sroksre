@@ -61,6 +61,7 @@ import useCheckSession from "@/src/hooks/useCheckSession";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faChevronUp,
+  faFilter,
   faSearch,
   faSliders,
   faXmark,
@@ -967,7 +968,6 @@ export default function Inventory() {
               itemTotal={itemlength.total}
               lowstock={lowstock}
               promoexpire={promoexpire}
-              hasActiveFilters={hasActiveFilters}
               isPromotionSelection={!!promotion.selectproduct}
               isBannerSelection={!!promotion.selectbanner}
               isManagingBanner={!!openmodal.managebanner}
@@ -977,9 +977,6 @@ export default function Inventory() {
               isLoadingUpdate={isLoading.PUT}
               viewMode={viewMode}
               onFilterChange={handleFilter}
-              onFilterClick={() =>
-                setopenmodal((prev) => ({ ...prev, filteroption: true }))
-              }
               onLowStockClick={handleLowStockFilter}
               onDiscountClick={() => setShowPromoProducts(true)}
               onAddBannerClick={() =>
@@ -1114,12 +1111,8 @@ export default function Inventory() {
             ) : (
               <>
                 {/* Select mode toolbar */}
-                {!loaded && currentData.length > 0 && (
-                  <div
-                    className={`col-span-full w-full flex items-center gap-3 flex-wrap px-1 pb-2 ${
-                      viewMode === "list" ? "" : ""
-                    }`}
-                  >
+                {!loaded && (currentData.length > 0 || hasActiveFilters) && (
+                  <div className="col-span-full w-full flex items-center gap-3 flex-wrap px-1 pb-2">
                     {isSelectMode ? (
                       <>
                         <button
@@ -1150,12 +1143,34 @@ export default function Inventory() {
                         </button>
                       </>
                     ) : (
-                      <button
-                        onClick={() => setIsSelectMode(true)}
-                        className="px-3 py-1.5 text-sm font-medium rounded-lg bg-white border border-gray-300 hover:bg-gray-50 text-gray-600 transition-colors"
-                      >
-                        Select
-                      </button>
+                      <>
+                        {currentData.length > 0 && (
+                          <button
+                            onClick={() => setIsSelectMode(true)}
+                            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-white border border-gray-300 hover:bg-gray-50 text-gray-600 transition-colors"
+                          >
+                            Select
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setopenmodal((prev) => ({
+                              ...prev,
+                              filteroption: true,
+                            }))
+                          }
+                          aria-pressed={hasActiveFilters}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors ${
+                            hasActiveFilters
+                              ? "bg-slate-900 border-slate-900 text-white hover:bg-slate-800"
+                              : "bg-white border-gray-300 text-gray-600 hover:bg-gray-50"
+                          }`}
+                        >
+                          <FontAwesomeIcon icon={faFilter} className="text-xs" />
+                          Filter
+                        </button>
+                      </>
                     )}
                   </div>
                 )}

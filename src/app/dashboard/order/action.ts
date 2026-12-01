@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { Allstatus, totalpricetype } from "@/src/types/order.type";
 import { escapeHtml, SendOrderEmail } from "@/src/lib/email";
 import { notifyOrderStatus } from "@/src/lib/notification";
+import { orderPagePath, siteUrl } from "@/src/lib/siteUrl";
 import { renderOrderReceiptHtml } from "../../checkout/orderReceipt";
 import { getCheckoutdata } from "../../checkout/fetchaction";
 import { Filterdatatype } from "./OrderComponent";
@@ -163,7 +164,7 @@ export const bulkUpdateOrderStatus = async (
                 Your order <strong>#${shortId}</strong> has been updated to
                 <strong style="color:#4f46e5">${status}</strong>.
               </p>
-              <a href="${process.env.NEXT_PUBLIC_BASE_URL}/checkout?orderid=${order.id}&step=4"
+              <a href="${siteUrl(orderPagePath(order.id))}"
                 style="display:inline-block;background:#4f46e5;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">
                 View Order
               </a>

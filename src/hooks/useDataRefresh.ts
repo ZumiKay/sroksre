@@ -20,6 +20,12 @@ export function useDataRefresh<T = unknown>({
   endpoint,
   interval,
 }: UseDataRefreshProps<T>) {
+  // Latest callback, so an inline onRefresh doesn't restart the poll timer
+  // on every render of the caller
+  const onRefreshRef = useRef(onRefresh);
+  useEffect(() => {
+    onRefreshRef.current = onRefresh;
+  });
   const isRefreshingRef = useRef(false);
   const lastFetchRef = useRef(0);
   const MIN_FETCH_INTERVAL = 1000; // Minimum 1 second between requests
@@ -39,12 +45,12 @@ export function useDataRefresh<T = unknown>({
     try {
       const request = await ApiRequest(endpoint, undefined, "GET");
       if (request.success) {
-        onRefresh(request.data as T);
+        onRefreshRef.current(request.data as T);
       }
     } finally {
       isRefreshingRef.current = false;
     }
-  }, [enabled, endpoint, onRefresh]);
+  }, [enabled, endpoint]);
 
   // Optional polling
   useEffect(() => {

@@ -77,6 +77,10 @@ import { useSocket } from "@/src/context/SocketContext";
 import React from "react";
 import { NotificationType, Usersessiontype } from "@/src/types/user.type";
 
+// Phones get the same 40px tap target for every icon; desktop is unchanged
+const NAV_ICON_BUTTON =
+  "shrink-0 max-md:w-10 max-md:h-10 max-md:grid max-md:place-items-center max-md:rounded-full max-md:active:bg-black/5";
+
 export default function Navbar({
   session,
   initialCartCount = 0,
@@ -102,20 +106,19 @@ export default function Navbar({
   );
 
   const { isMobile, isTablet } = useScreenSize();
-  // Compact-on-scroll covers all phones (< 768px), including large ones like
-  // the Pro Max models that are wider than `isMobile`'s 432px cutoff.
   const isPhoneWidth = isMobile || isTablet;
   const socket = useSocket();
 
   const router = useRouter();
   const navref = useRef<HTMLElement | HTMLImageElement>(null);
   const notiref = useRef<HTMLDivElement>(null);
+  const isCustomer = !!session && session.role !== "ADMIN";
+  // Set when "Notifications" is picked in the account menu on a phone
+  const pendingNotification = useRef(false);
 
   // Mobile: collapse to a logo-only bar on scroll down; first tap expands it.
   const [compact, setcompact] = useState(false);
   const scrollAnchor = useRef(0);
-  // Menus and overlays render inside <nav>; never collapse while one is open,
-  // or the tap-to-expand handler would swallow taps meant for them.
   const overlayOpen =
     categories ||
     profile ||
@@ -152,8 +155,6 @@ export default function Navbar({
     return () => window.removeEventListener("scroll", onScroll);
   }, [isPhoneWidth]);
 
-  // Let sticky elements elsewhere (e.g. the inventory toolbar) sit right
-  // under the navbar whatever its current height.
   useEffect(() => {
     document.documentElement.style.setProperty(
       "--navbar-height",
@@ -253,61 +254,72 @@ export default function Navbar({
         onClickCapture={handleCompactTap}
         aria-label={isCompact ? "Tap to show the full menu" : undefined}
         className={`navbar__container sticky top-0 z-50 w-full bg-[#F3F3F3] flex flex-row items-center transition-[height] duration-200 ease-out ${
-          isCompact ? "h-10 justify-center cursor-pointer" : "h-15 justify-between"
+          isCompact
+            ? "h-10 justify-center cursor-pointer"
+            : "h-15 justify-between"
         }`}
       >
         {categories && <CategoriesContainer setopen={setcategories} />}
 
         <div
-          className={`first_section w-1/2 h-full flex items-center pl-3 ${isCompact ? "hidden" : ""}`}
+          className={`first_section w-1/2 h-full flex items-center pl-3 max-md:w-auto max-md:flex-1 max-md:basis-0 max-md:pl-1 max-md:gap-x-1 ${isCompact ? "hidden" : ""}`}
         >
-          <Image
-            className="menu_icon w-7.5 h-7.5 object-fill transition rounded-md"
-            onClick={() => {
-              setcategories(!categories);
-            }}
-            src={Menu}
-            alt="menu"
-            width={100}
-            height={100}
-            priority={true}
-            style={categories ? { backgroundColor: "lightgray" } : {}}
-          />
+          <button
+            type="button"
+            aria-label="Categories"
+            aria-expanded={categories}
+            onClick={() => setcategories(!categories)}
+            className={NAV_ICON_BUTTON}
+          >
+            <Image
+              className="menu_icon w-7.5 h-7.5 max-md:w-6 max-md:h-6 object-fill transition rounded-md"
+              src={Menu}
+              alt=""
+              width={100}
+              height={100}
+              priority={true}
+              style={categories ? { backgroundColor: "lightgray" } : {}}
+            />
+          </button>
 
-          <Image
-            src={Search}
-            alt="search"
-            className="search w-10 h-10 object-contain hidden max-smallest_tablet:block transition hover:-translate-y-2"
-            width={50}
-            height={50}
-            quality={50}
+          <button
+            type="button"
+            aria-label="Search"
             onClick={() =>
               setopenmodal((prev) => ({ ...prev, searchcon: true }))
             }
-          />
+            className={`hidden max-md:grid ${NAV_ICON_BUTTON}`}
+          >
+            <Image
+              src={Search}
+              alt=""
+              className="search w-7 h-7 object-contain"
+              width={50}
+              height={50}
+              quality={50}
+            />
+          </button>
         </div>
         <div
-          className={`second_section w-full h-fit relative flex justify-center transition-[top] duration-200 ${isCompact ? "top-0" : "top-2"}`}
+          className={`second_section w-full h-fit relative flex justify-center transition-[top] duration-200 max-md:w-auto max-md:shrink-0 ${isCompact ? "top-0" : "top-2 max-md:top-0"}`}
         >
           <Image
             src={Logo}
             alt="logo"
             className={`Logo object-contain grayscale transition-all duration-200 ${
-              isCompact
-                ? "w-14 h-7"
-                : "w-25 h-12.5 max-small_phone:w-17.5 max-small_phone:[30px]"
+              isCompact ? "w-14 h-7" : "w-25 h-12.5 max-md:w-20 max-md:h-10"
             }`}
             priority={true}
             onClick={() => router.push("/")}
           />
         </div>
         <div
-          className={`third_section w-1/2 h-full flex flex-row gap-x-10 max-small_phone:gap-x-3 items-center justify-end pr-5 max-small_phone:pr-2 ${isCompact ? "hidden" : ""}`}
+          className={`third_section w-1/2 h-full flex flex-row gap-x-10 items-center justify-end pr-5 max-md:w-auto max-md:flex-1 max-md:basis-0 max-md:gap-x-1 max-md:pr-1 ${isCompact ? "hidden" : ""}`}
         >
           <Image
             src={Search}
             alt="search"
-            className="search w-12.5 h-12.5 object-contain transition hover:-translate-y-2 max-smallest_tablet:hidden"
+            className="search w-12.5 h-12.5 object-contain transition hover:-translate-y-2 max-md:hidden"
             width={50}
             height={50}
             quality={50}
@@ -317,65 +329,104 @@ export default function Navbar({
           />
 
           {session && session.role !== "ADMIN" && (
-            <div className="cart_container relative">
+            <button
+              type="button"
+              aria-label={`Cart, ${carttotal ?? 0} items`}
+              onMouseEnter={() => setcart(true)}
+              onClick={() => setcart(true)}
+              className={`cart_container relative ${NAV_ICON_BUTTON}`}
+            >
               <Image
                 src={Cart}
-                alt="cart"
-                className="cart min-w-7.5 min-h-7.5 max-w-7.5 max-h-7.5 w-full h-full object-contain transition hover:-translate-y-2 max-small_phone:w-7.5 max-small_phone:h-7.5"
+                alt=""
+                className="cart min-w-7.5 min-h-7.5 max-w-7.5 max-h-7.5 w-full h-full object-contain transition md:hover:-translate-y-2 max-md:min-w-6 max-md:min-h-6 max-md:max-w-6 max-md:max-h-6"
                 width={50}
                 height={50}
-                onMouseEnter={() => setcart(true)}
               />
-              <span className="text-[13px] w-5 h-5 grid place-content-center absolute -bottom-6 top-0 -right-3 bg-gray-500 text-white rounded-[50%]">
+              <span className="text-[13px] w-5 h-5 grid place-content-center absolute -bottom-6 top-0 -right-3 bg-gray-500 text-white rounded-[50%] max-md:bottom-auto max-md:top-0.5 max-md:right-0 max-md:w-4.5 max-md:h-4.5 max-md:text-[11px]">
                 {loading ? (
                   <span className="inline-block w-2 h-2 bg-white rounded-full animate-pulse"></span>
                 ) : (
                   (carttotal ?? 0)
                 )}
               </span>
-            </div>
+            </button>
           )}
 
           {session && (
-            <>
-              <div className="w-7.5 h-7.5 max-smallest_tablet:w-6.25 max-smallest_tablet:h-6.25 max-small_phone:w-6.25 max-small_phone:h-6.25 relative">
-                <Image
-                  ref={navref as never}
-                  src={!opennotification ? Bell : ActiveBell}
-                  alt="notification"
-                  onClick={() => setnotification(!opennotification)}
-                  width={30}
-                  height={30}
-                  className="bell min-w-7.5 min-h-7.5 max-smallest_tablet:min-w-6.25 max-smallest_tablet:min-h-6.25 max-small_phone:min-w-6.25 max-small_phone:min-h-6.25 object-fill transition-all active:bg-gray-200 active:shadow-xl rounded-xl"
-                />
+            // Customers on phones reach notifications from the account menu
+            <div
+              className={`w-7.5 h-7.5 relative max-md:w-10 max-md:h-10 max-md:grid max-md:place-items-center ${
+                isCustomer ? "max-md:hidden" : ""
+              }`}
+            >
+              <Image
+                ref={navref as never}
+                src={!opennotification ? Bell : ActiveBell}
+                alt="notification"
+                onClick={() => setnotification(!opennotification)}
+                width={30}
+                height={30}
+                className="bell min-w-7.5 min-h-7.5 max-md:min-w-6 max-md:min-h-6 max-md:w-6 max-md:h-6 object-fill transition-all active:bg-gray-200 active:shadow-xl rounded-xl"
+              />
 
-                {loading ? (
-                  <span className="absolute top-0 -right-1 w-2.5 h-2.5 rounded-full bg-gray-400 animate-pulse"></span>
-                ) : (
-                  checkNotification !== 0 && (
-                    <span className="absolute top-0 -right-1 w-2.5 h-2.5 rounded-2xl bg-red-500"></span>
-                  )
-                )}
-              </div>
-            </>
+              {loading ? (
+                <span className="absolute top-0 -right-1 w-2.5 h-2.5 rounded-full bg-gray-400 animate-pulse max-md:top-1.5 max-md:right-1.5"></span>
+              ) : (
+                !!checkNotification && (
+                  <span className="absolute top-0 -right-1 w-2.5 h-2.5 rounded-2xl bg-red-500 max-md:top-1.5 max-md:right-1.5"></span>
+                )
+              )}
+            </div>
           )}
 
-          <Image
-            src={Profile}
-            alt="profile"
-            className="cart w-10 h-10 max-small_phone:w-8.75 max-small_phone:h-8.75 object-contain transition hover:-translate-y-2"
+          <button
+            type="button"
+            aria-label={
+              !session
+                ? "Sign in"
+                : checkNotification
+                  ? "Account, unread notifications"
+                  : "Account"
+            }
             onMouseEnter={() => session && setprofile(true)}
-
             onClick={() =>
               !session
                 ? router.push("/account", { scroll: false })
                 : setprofile(true)
             }
-          />
+            className={`relative ${NAV_ICON_BUTTON}`}
+          >
+            <Image
+              src={Profile}
+              alt=""
+              className="cart w-10 h-10 max-md:w-7 max-md:h-7 object-contain transition md:hover:-translate-y-2"
+            />
+            {session && !loading && !!checkNotification && isMobile && (
+              <span className="absolute top-0.5 right-0.5 max-md:top-1.5 max-md:right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[#F3F3F3]"></span>
+            )}
+          </button>
         </div>
 
-        <AnimatePresence>
-          {profile && <AccountMenu setProfile={setprofile} />}
+        <AnimatePresence
+          onExitComplete={() => {
+            // Open notifications once the account drawer has slid away
+            if (pendingNotification.current) {
+              pendingNotification.current = false;
+              setnotification(true);
+            }
+          }}
+        >
+          {profile && (
+            <AccountMenu
+              setProfile={setprofile}
+              notificationCount={checkNotification ?? 0}
+              onOpenNotifications={() => {
+                pendingNotification.current = true;
+                setprofile(false);
+              }}
+            />
+          )}
         </AnimatePresence>
 
         {openmodal?.homecontainer && (
@@ -396,6 +447,9 @@ export default function Navbar({
         {opennotification && (
           <NotificationMenu
             close={() => setnotification(false)}
+            onUnreadChange={(delta) =>
+              setchecknotify((prev) => Math.max(0, (prev ?? 0) + delta))
+            }
             ref={notiref}
           />
         )}
@@ -929,9 +983,12 @@ export const NotificationMenu = forwardRef(
     {
       notification,
       close,
+      onUnreadChange,
     }: {
       notification?: NotificationType[];
       close: () => void;
+      /** Keeps the navbar's unread dot in step with reads and deletes */
+      onUnreadChange?: (delta: number) => void;
     },
     ref,
   ) => {
@@ -942,7 +999,6 @@ export const NotificationMenu = forwardRef(
     const [loading, setloading] = useState(false);
     const [page, setPage] = useState(1);
     const [loadmore, setloadmore] = useState(true);
-    const router = useRouter();
     const notioffset = 3;
     const checkedIds = useRef<Set<number>>(new Set());
 
@@ -992,18 +1048,27 @@ export const NotificationMenu = forwardRef(
       }
     };
 
-    const handleChecked = async (id: number) => {
-      if (checkedIds.current.has(id)) return;
+    const handleChecked = async (n: NotificationType) => {
+      const id = n.id as number;
+      if (n.checked || checkedIds.current.has(id)) return;
       checkedIds.current.add(id);
       setnotifydata((prev) =>
-        prev?.map((n) => (n.id === id ? { ...n, checked: true } : n)),
+        prev?.map((i) => (i.id === id ? { ...i, checked: true } : i)),
       );
-      const checkednotify = CheckedNotification.bind(null, id);
-      await checkednotify();
-      router.refresh();
+      onUnreadChange?.(-1);
+      const result = await CheckedNotification(id);
+      if (!result.success) {
+        // Not saved: show it as unread again
+        checkedIds.current.delete(id);
+        setnotifydata((prev) =>
+          prev?.map((i) => (i.id === id ? { ...i, checked: false } : i)),
+        );
+        onUnreadChange?.(1);
+      }
     };
 
-    const handleDelete = async (id: number) => {
+    const handleDelete = async (n: NotificationType) => {
+      const id = n.id as number;
       const makereq = await ApiRequest(
         "/api/users/notification",
         undefined,
@@ -1014,6 +1079,7 @@ export const NotificationMenu = forwardRef(
         },
       );
       if (makereq.success) {
+        if (!n.checked && !checkedIds.current.has(id)) onUnreadChange?.(-1);
         checkedIds.current.delete(id);
         setnotifydata((prev) => prev?.filter((i) => i.id !== id));
       } else {
@@ -1050,8 +1116,8 @@ export const NotificationMenu = forwardRef(
                 <div key={n.id} className="w-full relative group">
                   <Link href={n.link ?? ""}>
                     <div
-                      onTouchStart={() => handleChecked(n.id as number)}
-                      onMouseEnter={() => handleChecked(n.id as number)}
+                      onTouchStart={() => handleChecked(n)}
+                      onMouseEnter={() => handleChecked(n)}
                       className="notification_item relative w-full h-fit flex flex-col gap-y-2 p-3 rounded-lg transition cursor-pointer hover:bg-gray-50 border border-gray-100 pr-9"
                     >
                       {!n.checked && (
@@ -1068,7 +1134,7 @@ export const NotificationMenu = forwardRef(
                   </Link>
                   <button
                     type="button"
-                    onClick={() => handleDelete(n.id as number)}
+                    onClick={() => handleDelete(n)}
                     className="absolute top-3 right-3 text-gray-400 hover:text-red-500 transition duration-200 cursor-pointer p-1"
                     aria-label="Delete notification"
                   >
