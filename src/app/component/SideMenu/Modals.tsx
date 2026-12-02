@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import Modal from "../Modals";
+import { Modal } from "../Modals";
 import PrimaryButton from "../Button";
 import {
   useGlobalStore,
@@ -131,7 +131,7 @@ export const ConfirmModal = () => {
       }
        
     },
-    [openmodal, globalindex, product, banner],
+    [openmodal, globalindex, product.covers, banner.image.name, setproduct, setglobalindex, setopenmodal, setisLoading, setbanner],
   );
 
   const handleConfirmDelete = useCallback(
@@ -191,9 +191,9 @@ export const ConfirmModal = () => {
             param.set("p", "1");
             router.push(`?${param}`, { scroll: false });
           }
-          openmodal.confirmmodal.onAsyncDelete &&
-            (await openmodal.confirmmodal.onAsyncDelete());
-          openmodal.confirmmodal.onDelete && openmodal.confirmmodal.onDelete();
+          if (openmodal.confirmmodal.onAsyncDelete)
+            await openmodal.confirmmodal.onAsyncDelete();
+          openmodal.confirmmodal.onDelete?.();
         }
       }
 
@@ -213,7 +213,7 @@ export const ConfirmModal = () => {
       }));
        
     },
-    [openmodal, searchParam, identity],
+    [openmodal.confirmmodal, searchParam, setopenmodal, setpromotion, setinventoryfilter, setglobalindex, identity, setisLoading, router],
   );
 
   const onConfirm = useCallback(
@@ -233,7 +233,12 @@ export const ConfirmModal = () => {
   );
 
   return (
-    <Modal closestate={loading ? "none" : "confirmmodal"} customZIndex={200}>
+    <Modal
+      open
+      bare
+      isDismissable={!loading}
+      onPageChange={(open) => !open && onReject()}
+    >
       <div className="relative flex flex-col items-center gap-y-6 bg-white w-[320px] rounded-2xl p-8 shadow-xl overflow-hidden">
         {/* Loading overlay */}
         {loading && (
@@ -366,14 +371,18 @@ export const Alertmodal = () => {
   const openmodal = useGlobalStore((s) => s.openmodal);
   const setopenmodal = useGlobalStore((s) => s.setopenmodal);
   const handleClose = async () => {
-    openmodal.alert.action && (await openmodal.alert.action());
+    if (openmodal.alert.action) await openmodal.alert.action();
     setopenmodal((prev) => ({
       ...prev,
       alert: { ...prev.alert, open: false },
     }));
   };
   return (
-    <Modal closestate="discount">
+    <Modal
+      open
+      bare
+      onPageChange={(open) => !open && handleClose()}
+    >
       <div className="alertmodal_container flex flex-col items-center gap-y-10 w-fit h-fit min-w-75 p-5 bg-white rounded-lg">
         <h1 className="text-xl font-bold text-center w-full break-all">
           {openmodal.alert.text}
@@ -397,8 +406,8 @@ export const Alertmodal = () => {
 
 interface PrimaryConfirmModalProps {
   actions: {
-    yes: (...arg: any) => Promise<void>;
-    no: (...arg: any) => void;
+    yes: () => Promise<void>;
+    no: () => void;
   };
   loading: boolean;
 }
@@ -414,7 +423,12 @@ export const PrimaryConfirmModal = ({
   const handleReject = useCallback(() => actions.no(), [actions]);
 
   return (
-    <Modal closestate={loading ? "none" : "confirmmodal"} customZIndex={200}>
+    <Modal
+      open
+      bare
+      isDismissable={!loading}
+      onPageChange={(open) => !open && handleReject()}
+    >
       <div className="relative flex flex-col items-center gap-y-6 bg-white w-[320px] rounded-2xl p-8 shadow-xl overflow-hidden">
         {/* Loading overlay */}
         {loading && (

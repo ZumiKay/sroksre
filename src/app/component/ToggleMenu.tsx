@@ -6,32 +6,30 @@ import {
   useCallback,
   useEffect,
   useState,
+  useEffectEvent,
 } from "react";
 import "../globals.css";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import { AnimatePresence, motion } from "framer-motion";
-import ReactSelect from "react-select/async";
-import makeAnimated from "react-select/animated";
 import { GetProductName } from "../dashboard/inventory/varaint_action";
 import { errorToast } from "./Loading";
 import { Button, Input } from "@heroui/react";
 import React from "react";
 import { ProductInfo, VariantValueObjType } from "@/src/types/product.type";
-import { SelectType } from "@/src/types/productAction.type";
+import { SelectField, SelectOption } from "./SelectField";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck,
   faCheckCircle,
+  faChevronDown,
   faCircleInfo,
   faFolder,
   faFolderOpen,
   faFolderTree,
   faList,
-  faMinusCircle,
   faPalette,
   faPen,
   faPlus,
-  faPlusCircle,
   faTrash,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
@@ -47,156 +45,204 @@ export interface ToggleMenuProps {
     title?: string;
     content: string;
   }[];
+  /** Optional one-line explanation under the title. */
+  hint?: string;
+  /** Rendered on the right of the header, e.g. an "Add" button. */
+  action?: ReactNode;
+  /** Rendered under the list, e.g. an inline editor. */
+  children?: ReactNode;
+  /** Start expanded. Defaults to true for admins. */
+  defaultOpen?: boolean;
 }
 
+/** A detail's values as display text (non-NORMAL details hold objects). */
+const detailText = (detail: ProductInfo) =>
+  (detail.info_value as Array<string | { val: string }>)
+    .map((v) => (typeof v === "string" ? v : v?.val))
+    .filter(Boolean)
+    .join(", ");
+
 function ToggleMenu(props: ToggleMenuProps) {
-  const openmodal = useGlobalStore((s) => s.openmodal);
-  const product = useGlobalStore((s) => s.product);
   const setproduct = useGlobalStore((s) => s.setproduct);
+  const openmodal = useGlobalStore((s) => s.openmodal);
   const setopenmodal = useGlobalStore((s) => s.setopenmodal);
+  const globalindex = useGlobalStore((s) => s.globalindex);
   const setglobalindex = useGlobalStore((s) => s.setglobalindex);
-  const [open, setopen] = useState(false);
+  const [open, setopen] = useState(props.defaultOpen ?? props.isAdmin);
+  // Keep the panel open while it holds something (e.g. the inline editor)
+  const isOpen = open || Boolean(props.children);
+
+  const editingIndex = openmodal.productdetail
+    ? globalindex.productdetailindex
+    : -1;
+  const count = props.paragraph?.length ?? props.data?.length ?? 0;
+  const panelId = `toggle-${props.name.replace(/\s+/g, "-").toLowerCase()}`;
+
   const handleEdit = (index: number) => {
     setglobalindex((prev) => ({ ...prev, productdetailindex: index }));
-    setopenmodal({ ...openmodal, productdetail: true });
+    setopenmodal((prev) => ({ ...prev, productdetail: true }));
+    setopen(true);
   };
   const handleDelete = (index: number) => {
-    const updatedetail = [...product.details];
-    updatedetail.splice(index, 1);
-    setproduct({ ...product, details: updatedetail });
-    setopenmodal({ ...openmodal, productdetail: false });
+    setproduct((prev) => ({
+      ...prev,
+      details: prev.details.filter((_, idx) => idx !== index),
+    }));
+    // Indexes shift after a delete, so close any open editor
+    setglobalindex((prev) => ({ ...prev, productdetailindex: -1 }));
+    setopenmodal((prev) => ({ ...prev, productdetail: false }));
   };
 
   return (
-    <motion.div
-      initial={{ height: "0%" }}
-      animate={open ? { height: "max-content" } : { height: "0%" }}
-      transition={{
-        ease: "easeInOut",
-        duration: 0.3,
-      }}
-      className="toggle__container w-full h-fit flex flex-col gap-y-1"
-    >
-      <div className="togglebtn sticky top-0 mb-6 bg-white/95 backdrop-blur-xs z-10 pb-3 border-b-2 border-gray-200">
-        <h3 className="font-normal text-lg flex flex-row items-center justify-start gap-x-4">
-          <strong className="font-bold text-2xl text-gray-800">
-            {props.name}
-          </strong>
-          <motion.button
-            type="button"
-            onClick={() => setopen(!open)}
-            className={`ml-2 rounded-xl text-base p-3 no-underline shadow-md hover:shadow-lg`}
-            aria-label={open ? "Collapse section" : "Expand section"}
-            whileHover={{
-              scale: 1.1,
-              rotate: [0, -10, 10, -10, 0],
-              transition: {
-                rotate: {
-                  repeat: Infinity,
-                  duration: 0.5,
-                },
-                scale: { duration: 0.2 },
-              },
-            }}
-            whileTap={{
-              scale: 0.9,
-              rotate: 0,
-              transition: {
-                type: "spring",
-                stiffness: 400,
-                damping: 10,
-              },
-            }}
-            animate={open ? {} : {}}
-            transition={{
-              type: "spring",
-              stiffness: 260,
-              damping: 20,
-            }}
+    <section className="toggle__container w-full rounded-xl border border-slate-200 bg-white">
+      {/* Header */}
+      <div className="flex items-center gap-2 p-3 sm:p-4">
+        <button
+          type="button"
+          onClick={() => setopen((prev) => !prev)}
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          className="togglebtn flex-1 min-w-0 flex items-center gap-3 text-left rounded-lg -m-1 p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+        >
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center justify-center shrink-0 w-9 h-9 rounded-lg bg-slate-100 text-slate-600"
           >
-            {" "}
-            {open ? (
-              <FontAwesomeIcon icon={faMinusCircle} size="lg" />
-            ) : (
-              <FontAwesomeIcon icon={faPlusCircle} size="lg" />
-            )}{" "}
-          </motion.button>{" "}
-        </h3>
+            <FontAwesomeIcon icon={faList} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="text-sm font-semibold text-slate-900 truncate">
+                {props.name}
+              </span>
+              {count > 0 && (
+                <span className="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                  {count}
+                </span>
+              )}
+            </span>
+            {props.hint && (
+              <span className="block text-xs text-slate-500 mt-0.5">
+                {props.hint}
+              </span>
+            )}
+          </span>
+          <FontAwesomeIcon
+            icon={faChevronDown}
+            aria-hidden="true"
+            className={`shrink-0 text-xs text-slate-400 transition-transform duration-200 ${
+              isOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+        {props.action}
       </div>
-      <AnimatePresence>
-        {(open || props.isAdmin) && (
+
+      {/* Body */}
+      <AnimatePresence initial={false}>
+        {isOpen && (
           <motion.div
-            initial={{ height: 0, opacity: 0, y: -10 }}
-            animate={{ height: "fit-content", y: 0, opacity: 1 }}
-            exit={{ height: 0, y: -10, opacity: 0 }}
-            transition={{ duration: 0.3, ease: "easeInOut" }}
-            className="detailheader w-full h-fit wrap-break-word flex flex-col items-start gap-y-4"
+            id={panelId}
+            key="panel"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="overflow-hidden"
           >
-            {props.paragraph
-              ? props.paragraph.map((i) => (
-                  <motion.div
-                    key={i.title}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="w-full h-fit flex flex-col gap-y-3 p-5 rounded-xl bg-linear-to-br from-gray-50 to-white border-2 border-gray-200 shadow-xs hover:shadow-md transition-shadow duration-300"
+            <div className="detailheader border-t border-slate-200 p-3 sm:p-4 flex flex-col gap-3">
+              {props.paragraph ? (
+                props.paragraph.map((i, idx) => (
+                  <div
+                    key={i.id ?? i.title ?? idx}
+                    className="w-full flex flex-col gap-1.5"
                   >
                     {i.title && (
-                      <h3 className="w-full text-xl font-bold wrap-break-word text-gray-800 flex items-center gap-2">
-                        <FontAwesomeIcon
-                          icon={faCircleInfo}
-                          className="text-indigo-500 text-base"
-                        />
+                      <h4 className="text-sm font-semibold text-slate-900 wrap-break-word">
                         {i.title}
-                      </h3>
+                      </h4>
                     )}
-                    <p className="w-full h-fit text-base font-normal leading-relaxed text-gray-700">
+                    <p className="text-sm leading-relaxed text-slate-600 whitespace-pre-line wrap-break-word">
                       {i.content}
                     </p>
-                  </motion.div>
+                  </div>
                 ))
-              : props.data?.map((obj, index) => (
-                  <motion.div
-                    key={index}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, delay: index * 0.05 }}
-                    className="text-base font-normal flex flex-row items-center gap-x-4 p-4 rounded-lg bg-white border-2 border-gray-200 shadow-xs hover:shadow-md hover:border-indigo-300 transition-all duration-300 w-full group"
-                  >
-                    <div className="flex flex-row items-center gap-x-2 flex-1">
-                      <span className="font-semibold text-gray-700">
-                        {obj.info_title}:
-                      </span>
-                      <span className="text-gray-900">
-                        {obj.info_value[0] as string}
-                      </span>
-                    </div>
-                    {props.isAdmin && (
-                      <div className="flex flex-row items-center gap-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                        <button
-                          onClick={() => handleEdit(index)}
-                          type="button"
-                          className="px-3 py-1.5 rounded-lg bg-linear-to-r from-blue-500 to-indigo-600 text-white text-sm font-semibold transition-all duration-300 hover:from-blue-600 hover:to-indigo-700 hover:scale-105 shadow-md hover:shadow-lg flex items-center gap-1.5"
-                        >
-                          <FontAwesomeIcon icon={faPen} className="text-xs" />
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(index)}
-                          type="button"
-                          className="px-3 py-1.5 rounded-lg bg-linear-to-r from-red-500 to-pink-600 text-white text-sm font-semibold transition-all duration-300 hover:from-red-600 hover:to-pink-700 hover:scale-105 shadow-md hover:shadow-lg flex items-center gap-1.5"
-                        >
-                          <FontAwesomeIcon icon={faTrash} className="text-xs" />
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </motion.div>
-                ))}
+              ) : count === 0 ? (
+                <div className="w-full py-6 flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-200 bg-slate-50 text-center">
+                  <FontAwesomeIcon
+                    icon={faCircleInfo}
+                    className="text-lg text-slate-400"
+                  />
+                  <p className="text-sm font-medium text-slate-700">
+                    No details yet
+                  </p>
+                  {props.isAdmin && (
+                    <p className="text-xs text-slate-500 max-w-xs">
+                      Add things like material, fit or care instructions.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <ul className="w-full flex flex-col divide-y divide-slate-100 rounded-lg border border-slate-200">
+                  {props.data?.map((obj, index) => {
+                    const isEditing = editingIndex === index;
+                    const editable = obj.info_type === "NORMAL";
+                    return (
+                      <li
+                        key={obj.id ?? `${obj.info_title}-${index}`}
+                        className={`flex items-start gap-3 px-3 py-2.5 transition-colors ${
+                          isEditing
+                            ? "bg-slate-50 ring-1 ring-inset ring-slate-900 rounded-lg"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium uppercase tracking-wide text-slate-500 wrap-break-word">
+                            {obj.info_title}
+                          </p>
+                          <p className="text-sm text-slate-900 mt-0.5 whitespace-pre-line wrap-break-word">
+                            {detailText(obj) || "—"}
+                          </p>
+                        </div>
+                        {props.isAdmin && (
+                          <div className="shrink-0 flex items-center gap-1">
+                            {editable && (
+                              <button
+                                type="button"
+                                onClick={() => handleEdit(index)}
+                                aria-label={`Edit ${obj.info_title}`}
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                              >
+                                <FontAwesomeIcon
+                                  icon={faPen}
+                                  className="text-xs"
+                                />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(index)}
+                              aria-label={`Delete ${obj.info_title}`}
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            >
+                              <FontAwesomeIcon
+                                icon={faTrash}
+                                className="text-xs"
+                              />
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {props.children}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </section>
   );
 }
 
@@ -237,8 +283,12 @@ export const AddSubCategoryMenu = React.memo(function AddSubCategoryMenu({
   const [name, setname] = useState("");
   const [editIdx, setedit] = useState(-1);
 
+  // On open, load the category being edited
+  const loadCategory = useEffectEvent(() => {
+    if (index !== -1 && allData?.category) setcategory(allData.category[index]);
+  });
   useEffect(() => {
-    index !== -1 && allData?.category && setcategory(allData.category[index]);
+    loadCategory();
   }, []);
 
   const handleAdd = (e: SubmitEvent) => {
@@ -267,11 +317,14 @@ export const AddSubCategoryMenu = React.memo(function AddSubCategoryMenu({
     setcategory(deletesub);
     setopenmodal((prev) => ({ ...prev, addsubcategory: false }));
   }, [category, setcategory, setopenmodal]);
-  const handleDelete = useCallback((idx: number) => {
-    const subcate = [...category.subcategories];
-    subcate.splice(idx, 1);
-    setcategory((prev) => ({ ...prev, subcategories: subcate }));
-  }, []);
+  const handleDelete = useCallback(
+    (idx: number) => {
+      const subcate = [...category.subcategories];
+      subcate.splice(idx, 1);
+      setcategory((prev) => ({ ...prev, subcategories: subcate }));
+    },
+    [category.subcategories, setcategory],
+  );
   return (
     <div className="AddSubCategory_menu w-full h-fit p-6 flex flex-col justify-center gap-y-6 transition rounded-2xl bg-linear-to-br from-white to-indigo-50 border-2 border-indigo-200 shadow-lg">
       <div className="flex items-center gap-3 pb-2 border-b-2 border-indigo-200">
@@ -480,7 +533,7 @@ export const ToggleSelect = React.memo(function ToggleSelect({
           ) && (
             <Button
               onPress={() => {
-                onClear && onClear(data, selected, promo, type);
+                onClear?.(data, selected, promo, type);
               }}
               size="sm"
               variant="bordered"
@@ -515,7 +568,7 @@ export const ToggleSelect = React.memo(function ToggleSelect({
                     : "bg-white border-gray-300 hover:border-indigo-400"
                 }`}
                 onClick={() => {
-                  clickfunction && clickfunction(idx, type);
+                  clickfunction?.(idx, type);
                 }}
               >
                 {" "}
@@ -556,62 +609,53 @@ export const ToggleSelect = React.memo(function ToggleSelect({
   );
 });
 
-const animatedComponents = makeAnimated();
-
-const getOptions = async (value: string, selectedvalue?: string[]) => {
-  const product = GetProductName.bind(null, value);
-  const searchreq = await product();
-
-  const filterd = selectedvalue
-    ? searchreq.data.filter((i) => !selectedvalue.includes(i.id.toString()))
-    : searchreq.data;
-
-  const result = filterd.map((i) => ({
-    label: i.name,
-    value: i.id,
-  }));
-
-  return result;
+const searchProducts = async (
+  query: string,
+  excludeId?: number,
+): Promise<SelectOption[]> => {
+  const searchreq = await GetProductName(query);
+  return (searchreq.data ?? [])
+    .filter((i) => i.id !== excludeId)
+    .map((i) => ({ label: i.name, value: i.id.toString() }));
 };
 
 export const SearchAndMultiSelect = React.memo(function SearchAndMultiSelect() {
   const product = useGlobalStore((s) => s.product);
   const setproduct = useGlobalStore((s) => s.setproduct);
 
-  const [selected, setselected] = useState<SelectType[] | undefined>(undefined);
+  const [selected, setselected] = useState<SelectOption[]>([]);
 
-  useEffect(() => {
+  // Show the product's related items whenever that list changes
+  const [syncedRelated, setSyncedRelated] = useState<
+    typeof product.relatedproduct | null
+  >(null);
+  if (syncedRelated !== product.relatedproduct) {
+    setSyncedRelated(product.relatedproduct);
     if (product.relatedproduct) {
-      const selectedrelated = product.relatedproduct.map((i) => ({
-        label: i.name,
-        value: i.id.toString(),
-      }));
-      setselected(selectedrelated.length === 0 ? undefined : selectedrelated);
+      setselected(
+        product.relatedproduct.map((i) => ({
+          label: i.name,
+          value: i.id.toString(),
+        })),
+      );
     }
-  }, [product.relatedproduct]);
+  }
 
-  const handleSelectChange = (val: SelectType[] | null) => {
-    const selected = val ?? [];
-    const productId = selected.map((i) => parseInt(i.value.toString()));
-
-    setselected(selected);
-    setproduct((prev) => ({ ...prev, relatedproductid: productId }));
+  const handleSelectChange = (val: SelectOption[]) => {
+    setselected(val);
+    setproduct((prev) => ({
+      ...prev,
+      relatedproductid: val.map((i) => Number(i.value)),
+    }));
   };
 
   return (
-    <ReactSelect
-      closeMenuOnSelect={false}
-      components={animatedComponents}
-      placeholder={"Product name"}
-      value={selected?.filter((i) => i.value !== product.id?.toString())}
-      loadOptions={(value) =>
-        getOptions(
-          value,
-          selected?.map((i) => i.value as string),
-        ) as any
-      }
-      onChange={(val) => handleSelectChange(val as SelectType[] | null)}
-      isMulti
+    <SelectField
+      selectionMode="multiple"
+      placeholder="Search product name"
+      value={selected.filter((i) => i.value !== product.id?.toString())}
+      loadOptions={(query) => searchProducts(query, product.id)}
+      onChange={handleSelectChange}
     />
   );
 });

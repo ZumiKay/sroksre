@@ -5,7 +5,6 @@ import {
   Productordertype,
   totalpricetype,
   VariantOptionsType,
-  VariantPriceBreakdown,
 } from "@/src/types/order.type";
 import { getUser } from "@/src/lib/session";
 import Prisma from "@/src/lib/prisma";
@@ -21,17 +20,14 @@ import { JsonObject } from "@/prisma/generated/prisma/internal/prismaNamespace";
 import {
   ProductState,
   Varianttype,
-  VariantValueObjType,
 } from "@/src/types/product.type";
 import { getVariantDetail } from "@/src/app/checkout/helper";
+import {
+  availableStockQuantity,
+  splitSelectedValues,
+  type StockEntry,
+} from "@/src/lib/stockMatch";
 import { syncExpiredPromotions } from "@/src/lib/promotion";
-
-export const getVariantPriceBreakDownByActiveCart = (
-  orderProduct: Productordertype[],
-  optionsPrice: VariantOptionsType[],
-): VariantPriceBreakdown => {
-  return getVariantPriceBreakDownByActiveCart(orderProduct, optionsPrice);
-};
 
 const buildFinalCartPrice = (
   basePrice: Productordertype["price"],
@@ -244,27 +240,24 @@ export async function GET(req: NextRequest) {
         .reduce((sum, v) => sum + (v.price ?? 0), 0);
       const finalCartPrice = buildFinalCartPrice(discount, variantExtraPrice);
 
-      let maxqty = getmaxqtybaseStockType(
-        item.product as unknown as ProductState,
-        detail.map((i) => i.value),
-      );
+      // Same rule as the product page: required selections decide the
+      // matching stock entries, optional picks don't narrow them
+      let maxqty =
+        item.product.stocktype === "variant"
+          ? availableStockQuantity(
+              item.product.Stock.flatMap(
+                (s) => s.Stockvalue as unknown as StockEntry[],
+              ),
+              splitSelectedValues(detail, item.product.Variant).required,
+            )
+          : getmaxqtybaseStockType(
+              item.product as unknown as ProductState,
+              detail.map((i) => i.value),
+            );
 
-      // For products with no DB Stock records, derive maxqty from option-level qty fields.
+      // Products without stock records aren't stock-tracked: allow one
       if (maxqty === 0 && !item.product.Stock?.length) {
-        let optionQty = Infinity;
-        for (const d of detail) {
-          const variant = item.product.Variant?.find((v) => v.id === d.variant_id);
-          if (!variant) continue;
-          const option = (variant.option_value as (string | VariantValueObjType)[]).find(
-            (opt) => (typeof opt === "string" ? opt === d.value : opt.val === d.value),
-          );
-          if (option && typeof option !== "string" && option.qty !== undefined) {
-            const oQty =
-              typeof option.qty === "number" ? option.qty : parseInt(option.qty as string || "0");
-            optionQty = Math.min(optionQty, oQty);
-          }
-        }
-        maxqty = optionQty === Infinity ? 1 : optionQty;
+        maxqty = 1;
       }
       return {
         id: item.id,

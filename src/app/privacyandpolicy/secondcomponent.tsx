@@ -1,7 +1,8 @@
 "use client";
-import { Button, Select, SelectItem } from "@heroui/react";
-import Modal from "../component/Modals";
-import React, { ChangeEvent, useState, useMemo } from "react";
+import { Button } from "@heroui/react";
+import { SelectField } from "../component/SelectField";
+import { Modal } from "../component/Modals";
+import React, { useState } from "react";
 import { showtype } from "../api/policy/route";
 import { ApiRequest, useScreenSize } from "@/src/context/CustomHook";
 import { errorToast } from "../component/Loading";
@@ -26,11 +27,7 @@ export const Showtypemodal = ({
   const router = useRouter();
   const [values, setValues] = React.useState(value ?? new Set([""]));
   const [loading, setloading] = useState(false);
-  const { isTablet, isMobile } = useScreenSize();
-
-  const handleSelectionChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    setValues(new Set(e.target.value.split(",")));
-  };
+  const { isMobile } = useScreenSize();
 
   const handleUpdatePolicy = async () => {
     setloading(true);
@@ -51,35 +48,27 @@ export const Showtypemodal = ({
     router.refresh();
   };
 
-  const items = useMemo(() => showtypedata, []);
-
-  const selectItems = useMemo(
-    () =>
-      items.map((data) => (
-        <SelectItem key={data.value}>{data.label}</SelectItem>
-      )),
-    [items],
-  );
-
   return (
     <Modal
-      customwidth={isMobile ? "100vw" : isTablet ? "90vw" : ""}
-      closestate="showtype"
-      customZIndex={200}
+      open
+      bare
+      classNames={{ base: "w-full max-w-2xl" }}
+      onPageChange={(open) =>
+        !open && setopenmodal((prev) => ({ ...prev, showtype: false }))
+      }
     >
       <div className="w-full h-full bg-white rounded-lg p-3 flex flex-col gap-y-5">
         <h3 className="text-2xl font-bold">Set Policy For Display</h3>
-        <Select
-          fullWidth
-          label="Show Type"
+        <SelectField
           selectionMode="multiple"
+          label="Show Type"
           placeholder="Select Type"
-          selectedKeys={values}
-          size="lg"
-          onChange={handleSelectionChange}
-        >
-          {selectItems}
-        </Select>
+          options={showtypedata}
+          value={showtypedata.filter((o) => values.has(o.value))}
+          onChange={(selected) =>
+            setValues(new Set(selected.map((o) => String(o.value))))
+          }
+        />
         <Button
           fullWidth
           isLoading={loading}

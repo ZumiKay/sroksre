@@ -97,6 +97,8 @@ export interface Ordertype {
 export type VariantOptionsType = {
   name: VariantValueObjType;
   price: number;
+  /** True for COLOR variants, whose `val` is a CSS colour */
+  isColor?: boolean;
 };
 export interface VariantPriceBreakdown {
   productName: string;

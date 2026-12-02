@@ -27,7 +27,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const fetchhomeitems = async () => {
   try {
     const data = await fetchContainers("detail");
-    const res = data.map((i) => formatContainer(i as any));
+    const res = data.map((i) =>
+      formatContainer(i as unknown as Parameters<typeof formatContainer>[0]),
+    );
     return res;
   } catch (error) {
     console.log("Failed to fetch home items:", error);
@@ -65,7 +67,8 @@ async function HomeContent() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-full flex flex-col items-center gap-y-8 sm:gap-y-12">
+    // Every home section is 90vw wide; sections fill this column
+    <div className="w-[90vw] mx-auto h-full flex flex-col items-center gap-y-8 sm:gap-y-12">
       {items.map((container, idx) => (
         <ContainerRenderer key={idx} container={container as never} idx={idx} />
       ))}

@@ -3,7 +3,7 @@
 import { ChangeEvent, useState, useCallback, useMemo, useEffect } from "react";
 import PrimaryButton from "../Button";
 import { TextInput } from "../FormComponent";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import {
   ContainerType,
   Containertype,
@@ -19,7 +19,7 @@ import { ContainerTypeSelection } from "./modals/ContainerTypeSelection";
 import { AddBannerContainer } from "./modals/AddBannerContainer";
 
 interface HomeContainerModalProps {
-  setprofile: any;
+  setprofile: (open: boolean) => void;
   isPhone: boolean;
 }
 
@@ -67,15 +67,15 @@ const Homecontainermodal = ({
           } else {
             errorToast("Failed to load container data");
           }
-        } catch (error: any) {
-          errorToast(error?.message ?? "Error loading data");
+        } catch (error) {
+          errorToast((error as Error)?.message ?? "Error loading data");
         } finally {
           setloading(false);
         }
       };
       fetcheditdetail();
     }
-  }, []);
+  }, [globalindex.homeeditindex]);
 
   const handleCancel = useCallback(() => {
     const updatedata = { ...data };
@@ -169,8 +169,8 @@ const Homecontainermodal = ({
         setglobalindex((prev) => ({ ...prev, homeeditindex: undefined }));
       }
       setdata(HomecontainerdataInitialize);
-    } catch (error: any) {
-      errorToast(error?.message ?? "Error occurred");
+    } catch (error) {
+      errorToast((error as Error)?.message ?? "Error occurred");
     } finally {
       setloading(false);
     }
@@ -203,7 +203,7 @@ const Homecontainermodal = ({
   return (
     <>
       {openmodal.createBanner && <BannerModal />}
-      <SecondaryModal
+      <Modal
         size="5xl"
         open={openmodal["homecontainer"] as boolean}
         onPageChange={(val) => {
@@ -288,7 +288,9 @@ const Homecontainermodal = ({
               <PrimaryButton
                 text={
                   openmodal["Addbanner"] || openmodal["Addproduct"]
-                    ? "Confirm"
+                    ? data.items.length > 0
+                      ? `Done (${data.items.length})`
+                      : "Done"
                     : globalindex.homeeditindex &&
                         globalindex.homeeditindex !== -1
                       ? "Update"
@@ -316,7 +318,7 @@ const Homecontainermodal = ({
             />
           </div>
         </div>
-      </SecondaryModal>
+      </Modal>
     </>
   );
 };

@@ -253,6 +253,8 @@ export type ProducttypeScalarFieldEnum = (typeof ProducttypeScalarFieldEnum)[key
 
 export const OrdersScalarFieldEnum = {
   id: 'id',
+  paypalOrderId: 'paypalOrderId',
+  paypalCaptureId: 'paypalCaptureId',
   buyer_id: 'buyer_id',
   status: 'status',
   estimate: 'estimate',
@@ -274,6 +276,7 @@ export const OrderproductScalarFieldEnum = {
   status: 'status',
   quantity: 'quantity',
   details: 'details',
+  stockAllocation: 'stockAllocation',
   orderId: 'orderId',
   createdAt: 'createdAt'
 } as const
@@ -382,7 +385,8 @@ export const VariantScalarFieldEnum = {
   qty: 'qty',
   price: 'price',
   optional: 'optional',
-  sectionId: 'sectionId'
+  sectionId: 'sectionId',
+  condition: 'condition'
 } as const
 
 export type VariantScalarFieldEnum = (typeof VariantScalarFieldEnum)[keyof typeof VariantScalarFieldEnum]

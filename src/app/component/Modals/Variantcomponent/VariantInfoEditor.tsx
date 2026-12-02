@@ -1,23 +1,32 @@
 "use client";
+import type { Variantcontainertype } from "../types";
 import React, { useState } from "react";
-import { Input, Select, SelectItem } from "@heroui/react";
+import { Input } from "@heroui/react";
+import { SelectField } from "../../SelectField";
 import PrimaryButton from "../../Button";
 import { ColorVariantEditor } from "./ColorVariantEditor";
 import { TextVariantEditor } from "./TextVariantEditor";
 import { ModalOpenState } from "../types";
 import {
+  VariantCondition,
   VariantTypeEnum,
   VariantSectionType,
   VariantValueObjType,
 } from "@/src/types/product.type";
 import { UseVariantManagerReturn } from "./hooks/useVariantManager";
 
+/** A variant an add-on can depend on, with its selectable options */
+export interface ConditionTrigger {
+  title: string;
+  options: Array<{ value: string; label: string; color?: string }>;
+}
+
 interface VariantInfoEditorProps {
   variantManager: UseVariantManagerReturn;
   variantSectionId?: number;
   open: ModalOpenState;
   setOpen: React.Dispatch<React.SetStateAction<ModalOpenState>>;
-  setNew: React.Dispatch<React.SetStateAction<any>>;
+  setNew: React.Dispatch<React.SetStateAction<Variantcontainertype>>;
   onColorSelect: (idx: number, selectType: "color" | "text") => void;
   onUpdateOption: (e: React.SubmitEvent<HTMLFormElement>) => void;
   onCreate: ({
@@ -29,6 +38,9 @@ interface VariantInfoEditorProps {
   setPrice: React.Dispatch<React.SetStateAction<number | undefined>>;
   optional: boolean;
   setOptional: React.Dispatch<React.SetStateAction<boolean>>;
+  condition: VariantCondition | null;
+  setCondition: React.Dispatch<React.SetStateAction<VariantCondition | null>>;
+  conditionTriggers: ConditionTrigger[];
   setVariantSectionId: React.Dispatch<React.SetStateAction<number | undefined>>;
   variantSections?: Array<VariantSectionType>;
 }
@@ -47,6 +59,9 @@ export const VariantInfoEditor: React.FC<VariantInfoEditorProps> = ({
   setPrice,
   optional,
   setOptional,
+  condition,
+  setCondition,
+  conditionTriggers,
   variantSections,
 }) => {
   const [loading, setloading] = useState(false);
@@ -68,12 +83,12 @@ export const VariantInfoEditor: React.FC<VariantInfoEditorProps> = ({
     variantManager.setName("");
     variantManager.setOption("");
     variantManager.setOptionPrice(undefined);
-    variantManager.setOptionQty(undefined);
     variantManager.setTemp(
       currentType ? { name: "", type: currentType, value: [] } : undefined,
     );
     setPrice(undefined);
     setOptional(false);
+    setCondition(null);
     setOpen((prev) => ({ ...prev, addcolor: false, addoption: false }));
   };
 
@@ -184,26 +199,20 @@ export const VariantInfoEditor: React.FC<VariantInfoEditorProps> = ({
       )}
 
       {variantSections && variantSections.length > 0 && (
-        <Select
+        <SelectField
           label="Variant Section (Optional)"
           placeholder="Select a variant section or leave empty"
-          selectedKeys={variantSectionId ? [variantSectionId.toString()] : []}
-          onSelectionChange={(keys) => {
-            const selected = Array.from(keys)[0];
-            setVariantSectionId(selected ? Number(selected) : undefined);
-          }}
-          size="lg"
-          className="w-full"
-          classNames={{
-            trigger: "bg-white border-gray-300",
-          }}
-        >
-          {variantSections.map((section) => (
-            <SelectItem key={section.id?.toString() ?? ""}>
-              {section.name}
-            </SelectItem>
-          ))}
-        </Select>
+          allowNone
+          noneLabel="No section"
+          value={variantSectionId ? variantSectionId.toString() : ""}
+          options={variantSections
+            .filter((section) => section.id)
+            .map((section) => ({
+              label: section.name,
+              value: section.id!.toString(),
+            }))}
+          onChange={(val) => setVariantSectionId(val ? Number(val) : undefined)}
+        />
       )}
 
       <Input
@@ -299,6 +308,12 @@ export const VariantInfoEditor: React.FC<VariantInfoEditorProps> = ({
         </label>
       </div>
 
+      <AddonConditionEditor
+        condition={condition}
+        setCondition={setCondition}
+        triggers={conditionTriggers}
+      />
+
       {variantManager.temp &&
       variantManager.temp.type === VariantTypeEnum.color ? (
         <ColorVariantEditor
@@ -358,6 +373,102 @@ export const VariantInfoEditor: React.FC<VariantInfoEditorProps> = ({
           height="100%"
         />
       </div>
+    </div>
+  );
+};
+
+/**
+ * "Add-on" setting: the variant is only selectable on the product page when
+ * one of the chosen options of another variant is selected.
+ */
+const AddonConditionEditor = ({
+  condition,
+  setCondition,
+  triggers,
+}: {
+  condition: VariantCondition | null;
+  setCondition: React.Dispatch<React.SetStateAction<VariantCondition | null>>;
+  triggers: ConditionTrigger[];
+}) => {
+  const enabled = condition !== null;
+  const trigger = triggers.find((t) => t.title === condition?.variant);
+  // A saved condition whose trigger can no longer be used
+  const isStale = enabled && !!condition.variant && !trigger;
+
+  const handleToggle = (checked: boolean) => {
+    setCondition(
+      checked
+        ? {
+            variant: triggers.length === 1 ? triggers[0].title : "",
+            values: [],
+          }
+        : null,
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
+      <div className="flex items-center gap-3">
+        <input
+          type="checkbox"
+          id="variant-addon"
+          checked={enabled}
+          disabled={!enabled && triggers.length === 0}
+          onChange={(e) => handleToggle(e.target.checked)}
+          className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded-sm focus:ring-blue-500 focus:ring-2 cursor-pointer disabled:cursor-not-allowed"
+        />
+        <label
+          htmlFor="variant-addon"
+          className="text-sm font-medium text-gray-700 cursor-pointer"
+        >
+          Add-on (only available when a specific option is selected)
+        </label>
+      </div>
+
+      {!enabled && triggers.length === 0 && (
+        <p className="text-xs text-gray-500 ml-7">
+          Create the variant this add-on depends on first.
+        </p>
+      )}
+
+      {enabled && (
+        <div className="flex flex-col gap-3 ml-7">
+          <SelectField
+            label="Depends on variant"
+            placeholder="Choose a variant"
+            value={condition.variant && trigger ? condition.variant : ""}
+            options={triggers.map((t) => ({ label: t.title, value: t.title }))}
+            onChange={(val) => setCondition({ variant: val, values: [] })}
+            isInvalid={isStale}
+            errorMessage={`"${condition.variant}" can't be used anymore. Choose another variant.`}
+          />
+
+          {trigger && (
+            <SelectField
+              selectionMode="multiple"
+              label="Available when customer selects"
+              placeholder="Choose one or more options"
+              options={trigger.options}
+              value={trigger.options.filter((opt) =>
+                condition.values.includes(opt.value),
+              )}
+              onChange={(selected) =>
+                setCondition({
+                  variant: trigger.title,
+                  values: selected.map((opt) => String(opt.value)),
+                })
+              }
+              isInvalid={condition.values.length === 0}
+              errorMessage="Pick at least one option"
+            />
+          )}
+
+          <p className="text-xs text-gray-500">
+            On the product page this variant stays disabled until one of these
+            options is selected.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

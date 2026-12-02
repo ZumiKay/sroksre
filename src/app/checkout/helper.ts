@@ -7,7 +7,17 @@ import {
   VariantOptionsType,
   VariantPriceBreakdown,
 } from "@/src/types/order.type";
-import { Varianttype, VariantValueObjType } from "@/src/types/product.type";
+import {
+  Varianttype,
+  VariantTypeEnum,
+  VariantValueObjType,
+} from "@/src/types/product.type";
+
+export enum PAYPAL_STATUS_ENUM {
+  approved = "APPROVED",
+  instrument_declined = "INSTRUMENT_DECLINED",
+  completed = "COMPLETED",
+}
 
 export function hasValidBuyer(order: Ordertype): boolean {
   return !!(order.buyer_id && order.user && order.user.email);
@@ -278,6 +288,7 @@ export const getVariantDetail = ({
         )
       : val) as never,
     price: finalPrice,
+    isColor: productvariant.option_type === VariantTypeEnum.color,
   };
 };
 

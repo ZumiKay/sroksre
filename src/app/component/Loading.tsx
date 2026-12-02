@@ -3,10 +3,10 @@
 import { toast, ToastOptions } from "react-toastify";
 import "../globals.css";
 import { CSSProperties } from "react";
-import Modal from "./Modals";
+import { Modal } from "./Modals";
 import { CircularProgress } from "@heroui/react";
 
-export default function LoadingIcon({ style }: { style?: CSSProperties }) {
+export default function LoadingIcon() {
   return (
     <div className="loadingio-spinner-double-ring-op62hjn5ktc w-fit h-fit pl-10">
       <div className="ldio-jhvhak8eufc">
@@ -80,7 +80,7 @@ export const infoToast = (message: string, onClose?: () => void) => {
 
     toast.onChange((action) => {
       if (action.status === "removed") {
-        onClose && onClose();
+        onClose?.();
       }
     });
   }
@@ -88,7 +88,7 @@ export const infoToast = (message: string, onClose?: () => void) => {
 
 export const ContainerLoading = () => {
   return (
-    <Modal closestate="none" customZIndex={299}>
+    <Modal open bare isDismissable={false}>
       <div className="flex flex-col items-center justify-center gap-5 bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl px-10 py-10 w-fit min-w-[180px] sm:min-w-[220px]">
         <CircularProgress
           size="lg"

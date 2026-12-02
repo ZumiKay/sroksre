@@ -1,8 +1,9 @@
 "use client";
+import type { VariantValueObjType } from "@/src/types/product.type";
 import React, { SubmitEvent, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Badge, Button, Input } from "@heroui/react";
-import Modal from "../../Modals";
+import { Modal } from "../../Modals";
 import { ModalOpenState } from "../types";
 import { PlusRoundSignIcon, TextBasedOptionIcon } from "../../svg/icons";
 import { UseVariantManagerReturn } from "./hooks/useVariantManager";
@@ -41,14 +42,6 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
       [variantManager],
     );
 
-    const handleQtyChange = useCallback(
-      (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        variantManager.setOptionQty(value ? parseInt(value, 10) : undefined);
-      },
-      [variantManager],
-    );
-
     const handleAddOption = useCallback(() => {
       variantManager.setEdit(-1);
       variantManager.setOptionPrice(localGlobalPrice);
@@ -78,11 +71,6 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
       [variantManager.edit],
     );
 
-    const qtyValue = useMemo(
-      () => variantManager.optionQty?.toString() ?? "",
-      [variantManager.optionQty],
-    );
-
     const priceStartContent = useMemo(
       () => (
         <div className="pointer-events-none flex items-center">
@@ -95,7 +83,7 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
     return (
       <>
         {open.addoption && (
-          <Modal closestate="none" customZIndex={150}>
+          <Modal open bare isDismissable={false}>
             <form
               onSubmit={onUpdateOption}
               className="addoption w-85 max-smallest_phone:w-75 h-fit bg-white p-6 flex flex-col gap-y-6 items-center justify-start rounded-2xl shadow-xl border border-gray-200"
@@ -123,15 +111,6 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
                   value={variantManager.optionPrice?.toString()}
                   onChange={handlePriceChange}
                   startContent={priceStartContent}
-                />
-                <Input
-                  type="number"
-                  size="lg"
-                  label="Quantity (Optional)"
-                  placeholder="0"
-                  value={qtyValue}
-                  onChange={handleQtyChange}
-                  min="0"
                 />
               </div>
               <div className="action-btn flex flex-row w-full gap-x-3">
@@ -172,7 +151,6 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
                 <OptionItem
                   key={`${idx}-${typeof i === "string" ? i : i.val}`}
                   item={typeof i === "string" ? i : i.val}
-                  qty={typeof i === "string" ? undefined : i.qty}
                   idx={idx}
                   onDelete={variantManager.deleteValue}
                   onSelect={onTextSelect}
@@ -187,23 +165,19 @@ export const TextVariantEditor: React.FC<TextVariantEditorProps> = React.memo(
 );
 TextVariantEditor.displayName = "TextVariantEditor";
 
-const LOW_STOCK_THRESHOLD = 5;
-
 // Memoized option item component
 const OptionItem = React.memo<{
-  item: any;
-  qty?: number;
+  item: string | VariantValueObjType;
   idx: number;
   onDelete: (idx: number) => void;
   onSelect: (idx: number, type: "text") => void;
-}>(({ item, qty, idx, onDelete, onSelect }) => {
+}>(({ item, idx, onDelete, onSelect }) => {
   const handleDelete = useCallback(() => onDelete(idx), [idx, onDelete]);
   const handleSelect = useCallback(
     () => onSelect(idx, "text"),
     [idx, onSelect],
   );
   const displayValue = useMemo(() => item.toString(), [item]);
-  const isLowStock = qty !== undefined && qty <= LOW_STOCK_THRESHOLD;
 
   return (
     <motion.div
@@ -219,25 +193,9 @@ const OptionItem = React.memo<{
       >
         <div
           onClick={handleSelect}
-          className={`relative option text-sm cursor-pointer px-4 py-2.5 rounded-lg border-2 font-medium transition-all duration-200 hover:shadow-md active:scale-95 w-fit h-fit flex items-center gap-1.5 ${
-            isLowStock
-              ? "bg-orange-50 border-orange-300 text-orange-800 hover:border-orange-400"
-              : "bg-blue-50 border-blue-200 text-gray-700 hover:border-blue-400"
-          }`}
+          className="relative option text-sm cursor-pointer px-4 py-2.5 rounded-lg border-2 font-medium transition-all duration-200 hover:shadow-md active:scale-95 w-fit h-fit flex items-center gap-1.5 bg-blue-50 border-blue-200 text-gray-700 hover:border-blue-400"
         >
           <span>{displayValue}</span>
-          {qty !== undefined && (
-            <span
-              className={`text-xs font-semibold ${isLowStock ? "text-orange-500" : "text-gray-400"}`}
-            >
-              ×{qty}
-            </span>
-          )}
-          {isLowStock && (
-            <span className="absolute -top-2 -right-1 text-[10px] font-bold bg-orange-500 text-white px-1 rounded-full leading-4">
-              Low
-            </span>
-          )}
         </div>
       </Badge>
     </motion.div>

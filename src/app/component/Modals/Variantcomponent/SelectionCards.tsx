@@ -3,7 +3,6 @@ import Image, { StaticImageData } from "next/image";
 
 type Accent = "blue" | "purple" | "green";
 
-// Full class names so Tailwind can find them at build time.
 const ACCENTS: Record<
   Accent,
   { tile: string; badge: string; hoverBorder: string; ring: string }
@@ -35,7 +34,6 @@ interface SelectionCardProps {
   count?: number;
   countLabel?: string;
   disabled?: boolean;
-  /** Shown instead of the description when the card is disabled. */
   disabledHint?: string;
   onClick: () => void;
   accent: Accent;

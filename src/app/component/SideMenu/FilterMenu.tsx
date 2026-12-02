@@ -9,7 +9,7 @@ import React, {
 import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
 import { DateTimePicker } from "@mui/x-date-pickers";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 import {
   ApiRequest,
@@ -24,10 +24,10 @@ import {
   InventoryParamType,
 } from "../../dashboard/inventory/varaint_action";
 import { BannerSize, BannerType } from "../Modals/Banner";
-import { SelectAndSearchProduct } from "../Banner";
 import { GetPromotionSelection } from "../Modals/Category";
 import { FilterValue } from "@/src/types/product.type";
 import { SelectType } from "@/src/types/productAction.type";
+import { SelectField, pagedResult } from "../SelectField";
 
 interface FilterCategoryType {
   id: number;
@@ -145,7 +145,7 @@ export const FilterMenu = ({
       return;
     }
 
-    type === "product" && fetchcate();
+    if (type === "product") fetchcate();
   });
 
   const fetchPromo = useCallback(async (promoids: string) => {
@@ -161,17 +161,22 @@ export const FilterMenu = ({
 
   useEffect(() => {
     if (param?.promoids) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a request; state is set when it answers
       fetchPromo(param.promoids);
     }
   }, [param?.promoids, fetchPromo]);
 
   const fetchSubcategory = useCallback(async (parentId: string) => {
     const data = await fetchsubcate(parentId);
-    setcategory((prev) => ({ ...prev, childcate: data.data }) as any);
+    setcategory((prev) => ({
+      parentcates: prev?.parentcates ?? [],
+      childcate: data.data,
+    }));
   }, []);
 
   useEffect(() => {
     if (filtervalue.parentcate) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a request; state is set when it answers
       fetchSubcategory(filtervalue.parentcate.toString());
     }
   }, [filtervalue.parentcate, fetchSubcategory]);
@@ -216,13 +221,13 @@ export const FilterMenu = ({
 
     params.set("p", "1");
 
-    setfilterdata && setfilterdata(applied as InventoryParamType);
+    setfilterdata?.(applied as InventoryParamType);
 
     router.push(`?${params}`);
 
-    setisFilter && setisFilter(true);
+    setisFilter?.(true);
 
-    reloadData && reloadData();
+    reloadData?.();
 
     setopenmodal((prev) => ({ ...prev, filteroption: false }));
   }, [
@@ -238,8 +243,7 @@ export const FilterMenu = ({
     onSelectedFirstChange,
   ]);
 
-  const handleSelect = useCallback((e: ChangeEvent<HTMLSelectElement>) => {
-    const { name, value } = e.target;
+  const handleSelect = useCallback((name: string, value: string) => {
     setfilter((prev) => ({
       ...prev,
       [name]: value,
@@ -250,7 +254,7 @@ export const FilterMenu = ({
 
   const handleClear = useCallback(() => {
     const params = new URLSearchParams(searchParams);
-    Object.entries(filtervalue).map(([key, _]) => {
+    Object.entries(filtervalue).map(([key]) => {
       if (key !== "p") {
         params.delete(key);
       }
@@ -262,11 +266,12 @@ export const FilterMenu = ({
 
     params.set("p", "1");
 
-    setfilterdata && setfilterdata({});
+    setfilterdata?.({});
 
     router.push(`?${params}`);
 
-    reloadData ? reloadData() : router.refresh();
+    if (reloadData) reloadData();
+    else router.refresh();
 
     setopenmodal((prev) => ({ ...prev, filteroption: false }));
   }, [
@@ -287,11 +292,11 @@ export const FilterMenu = ({
     setfilter((prev) => ({ ...prev, search: e.target.value }));
   }, []);
 
-  const handleDateChange = useCallback((e: any) => {
+  const handleDateChange = useCallback((e: unknown) => {
     if (e) {
       setfilter((prev) => ({
         ...prev,
-        expiredate: dayjs(e).toISOString(),
+        expiredate: dayjs(e as dayjs.ConfigType).toISOString(),
       }));
     }
   }, []);
@@ -347,8 +352,8 @@ export const FilterMenu = ({
             ? "users"
             : "items";
 
-  const Footer = useMemo(() => {
-    const FilterFooter = () => (
+  const renderFooter = useCallback(
+    () => (
       <div className="w-full flex flex-row items-center justify-between gap-3">
         <button
           type="button"
@@ -377,10 +382,9 @@ export const FilterMenu = ({
           </button>
         )}
       </div>
-    );
-    FilterFooter.displayName = "FilterFooter";
-    return FilterFooter;
-  }, [type, totalproduct, handleFilter, handleClear, setopenmodal]);
+    ),
+    [type, totalproduct, handleFilter, handleClear, setopenmodal],
+  );
 
   const isPickingPromotionProducts =
     type === "product" && promotion.selectproduct;
@@ -388,7 +392,7 @@ export const FilterMenu = ({
     globalindex.promotioneditindex !== -1 && isSetPromotion;
 
   return (
-    <SecondaryModal
+    <Modal
       open={openmodal.filteroption}
       size="xl"
       onPageChange={(val) =>
@@ -397,7 +401,7 @@ export const FilterMenu = ({
       placement="top"
       scroll="inside"
       closebtn
-      footer={Footer}
+      footer={renderFooter}
     >
       <div
         className="filtermenu w-full flex flex-col gap-y-5 py-2 transition-opacity"
@@ -472,18 +476,22 @@ export const FilterMenu = ({
         {type === "banner" && (
           <div className="grid grid-cols-2 gap-4 max-small_phone:grid-cols-1">
             <SelectField
+              size="md"
+              allowNone
+              noneLabel="Any type"
               label="Type"
-              name="bannertype"
               value={filtervalue.bannertype}
-              onChange={handleSelect}
+              onChange={(value) => handleSelect("bannertype", value)}
               placeholder="Any type"
               options={BannerType}
             />
             <SelectField
+              size="md"
+              allowNone
+              noneLabel="Any size"
               label="Size"
-              name="bannersize"
               value={filtervalue.bannersize}
-              onChange={handleSelect}
+              onChange={(value) => handleSelect("bannersize", value)}
               placeholder="Any size"
               options={BannerSize}
             />
@@ -509,10 +517,12 @@ export const FilterMenu = ({
               />
             </FilterField>
             <SelectField
+              size="md"
+              allowNone
+              noneLabel="Any status"
               label="Status"
-              name="expired"
               value={filtervalue.expired}
-              onChange={(e) => handleExpiredChange(e.target.value)}
+              onChange={handleExpiredChange}
               placeholder="Any status"
               options={[{ label: "Expired only", value: "1" }]}
             />
@@ -523,33 +533,43 @@ export const FilterMenu = ({
           <>
             <div className="grid grid-cols-2 gap-4 max-small_phone:grid-cols-1">
               <SelectField
+                size="md"
+                allowNone
+                noneLabel={loading ? "Loading..." : "Any category"}
                 label="Category"
-                name="parentcate"
                 value={filtervalue.parentcate}
-                onChange={handleSelect}
+                onChange={(value) => handleSelect("parentcate", value)}
                 placeholder={loading ? "Loading..." : "Any category"}
                 options={parentCategoryOptions}
               />
               <SelectField
+                size="md"
+                allowNone
+                noneLabel={
+                  filtervalue.parentcate
+                    ? "Any subcategory"
+                    : "Choose a category first"
+                }
                 label="Subcategory"
-                name="childcate"
                 value={filtervalue.childcate}
-                onChange={handleSelect}
+                onChange={(value) => handleSelect("childcate", value)}
                 placeholder={
                   filtervalue.parentcate
                     ? "Any subcategory"
                     : "Choose a category first"
                 }
                 options={filtervalue.parentcate ? subCategoryOptions : []}
-                disabled={!filtervalue.parentcate}
+                isDisabled={!filtervalue.parentcate}
               />
             </div>
 
             <SelectField
+              size="md"
+              allowNone
+              noneLabel="Any stock level"
               label="Stock"
-              name="status"
               value={filtervalue.status}
-              onChange={handleSelect}
+              onChange={(value) => handleSelect("status", value)}
               placeholder="Any stock level"
               options={[{ label: "Low stock (5 or fewer)", value: "Low" }]}
             />
@@ -578,18 +598,30 @@ export const FilterMenu = ({
               </div>
             ) : (
               <FilterField label="Promotion">
-                <SelectAndSearchProduct
-                  getdata={(take, value) => GetPromotionSelection(value, take)}
+                <SelectField
+                  selectionMode="multiple"
+                  ariaLabel="Promotion"
                   placeholder="Search promotions"
-                  value={promoval}
-                  onSelect={handlePromotionSelect}
+                  searchOnEmpty
+                  isClearable
+                  loadOptions={async (query, limit) =>
+                    pagedResult(
+                      await GetPromotionSelection(query, limit),
+                      limit,
+                    )
+                  }
+                  value={promoval ?? []}
+                  onChange={(value) => {
+                    setpromoval(value);
+                    handlePromotionSelect(value);
+                  }}
                 />
               </FilterField>
             )}
           </>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 
@@ -607,42 +639,6 @@ const FilterField = ({
     <span className="text-sm font-medium text-slate-700">{label}</span>
     {children}
   </div>
-);
-
-const SelectField = ({
-  label,
-  name,
-  value,
-  onChange,
-  options,
-  placeholder,
-  disabled,
-}: {
-  label: string;
-  name: string;
-  value?: string | number;
-  onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
-  options: Array<{ label: string; value: string | number }>;
-  placeholder: string;
-  disabled?: boolean;
-}) => (
-  <label className="flex flex-col gap-1.5">
-    <span className="text-sm font-medium text-slate-700">{label}</span>
-    <select
-      name={name}
-      value={value ?? ""}
-      onChange={onChange}
-      disabled={disabled}
-      className={`${inputClass} disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed`}
-    >
-      <option value="">{placeholder}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  </label>
 );
 
 const CheckboxField = ({

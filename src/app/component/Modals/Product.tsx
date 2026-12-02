@@ -8,17 +8,17 @@ import {
 } from "@/src/context/GlobalContext";
 import React, {
   ChangeEvent,
-  useCallback,
   useEffect,
   useRef,
   useState,
+  useEffectEvent,
 } from "react";
 import { ContainerLoading, errorToast, successToast } from "../Loading";
 import PrimaryButton from "../Button";
 import ToggleMenu, { SearchAndMultiSelect } from "../ToggleMenu";
 import { Variantcontainer } from "./VariantModal";
 import { ImageUpload } from "./Image";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { ProductState, StockTypeEnum } from "@/src/types/product.type";
 import { ImageSection } from "./product/ImageSection";
 import { ProductInfoFields } from "./product/ProductInfoFields";
@@ -27,6 +27,8 @@ import { StockSection } from "./product/StockSection";
 import { DetailsModal } from "./product/DetailsModal";
 import { LoadingOverlay } from "./product/LoadingOverlay";
 import { CleanUpTempImage } from "../../product/utils";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPlus } from "@fortawesome/free-solid-svg-icons";
 
 const CreateProductsInitailize = async (
   asyncFunctions: Array<Promise<void | boolean> | boolean>,
@@ -72,33 +74,30 @@ export function CreateProducts({
     undefined,
   );
 
-  const fetchcate = useCallback(
-    async (products?: ProductState) => {
-      setCategoriesLoading(true);
-      const asyncfunc = async () => {
-        const categories = await ApiRequest(
-          "/api/categories?ty=create",
-          undefined,
-          "GET",
+  const fetchcate = useEffectEvent(async (products?: ProductState) => {
+    setCategoriesLoading(true);
+    const asyncfunc = async () => {
+      const categories = await ApiRequest(
+        "/api/categories?ty=create",
+        undefined,
+        "GET",
+      );
+      if (categories.success) {
+        setcate(categories.data);
+        const { parent_id } = products
+          ? { ...products.category }
+          : { ...product.category };
+
+        const subcates: CateogoryState = categories.data.find(
+          (i: CateogoryState) => i.id === parent_id,
         );
-        if (categories.success) {
-          setcate(categories.data);
-          const { parent_id } = products
-            ? { ...products.category }
-            : { ...product.category };
 
-          const subcates: CateogoryState = categories.data.find(
-            (i: CateogoryState) => i.id === parent_id,
-          );
-
-          setsubcate(subcates?.subcategories ?? []);
-        }
-        setCategoriesLoading(false);
-      };
-      await Delayloading(asyncfunc, setloading, 1000);
-    },
-    [ApiRequest],
-  );
+        setsubcate(subcates?.subcategories ?? []);
+      }
+      setCategoriesLoading(false);
+    };
+    await Delayloading(asyncfunc, setloading, 1000);
+  });
 
   /**Initialize Process */
   useEffect(() => {
@@ -132,9 +131,10 @@ export function CreateProducts({
 
       setloading(false);
 
-      request.data.stocktype && setstocktype(request.data.stocktype);
+      if (request.data.stocktype) setstocktype(request.data.stocktype);
     };
     if (globalindex.producteditindex && globalindex.producteditindex !== -1) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a request; the loading flag is set as it begins
       setloading(true);
     }
     CreateProductsInitailize([
@@ -145,13 +145,13 @@ export function CreateProducts({
     ]);
 
     console.log("Create product useEffect Run");
-  }, [globalindex.producteditindex, fetchcate]);
+  }, [globalindex.producteditindex, setproduct]);
 
   useEffect(() => {
-    detailref.current &&
-      detailref.current.scrollIntoView({
-        behavior: "smooth",
-      });
+    detailref.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
   }, [openmodal.productdetail]);
 
   // When the virtual keyboard opens it shrinks the visual viewport.
@@ -255,9 +255,14 @@ export function CreateProducts({
       setsubcate(subcates ?? []);
     }
 
+    const id = value ? parseInt(value) : undefined;
     setproduct({
       ...product,
-      category: { ...product.category, [name]: parseInt(value) },
+      category:
+        name === "parent_id"
+          ? // A new category invalidates the previous sub category
+            { parent_id: id as number, child_id: undefined }
+          : { ...product.category, child_id: id },
     });
   };
 
@@ -296,7 +301,7 @@ export function CreateProducts({
 
   return (
     <>
-      <SecondaryModal
+      <Modal
         open={openmodal.createProduct}
         size="full"
         placement="top"
@@ -382,7 +387,7 @@ export function CreateProducts({
             <ProductInfoFields handleChange={handleChange} loading={loading} />
 
             <div
-              className="w-full h-fit flex flex-col gap-y-3 z-50 
+              className="w-full h-fit flex flex-col gap-y-3
                 bg-linear-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-200"
             >
               <label className="font-semibold text-sm text-gray-700">
@@ -407,41 +412,42 @@ export function CreateProducts({
               onStocktypeChange={handleStocktypeChange}
             />
 
-            <div
-              className="toggleMenu_section w-full h-fit p-4 transition cursor-pointer 
-                  rounded-lg bg-linear-to-r from-gray-50 to-slate-50 
-                  border-2 border-gray-300 hover:border-blue-400 hover:shadow-md"
+            <ToggleMenu
+              name="Product Details"
+              hint="Extra information shown on the product page."
+              data={product.details}
+              isAdmin={true}
+              action={
+                !openmodal.productdetail && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setglobalindex((prev) => ({
+                        ...prev,
+                        productdetailindex: -1,
+                      }));
+                      setopenmodal((prev) => ({
+                        ...prev,
+                        productdetail: true,
+                      }));
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                    Add
+                  </button>
+                )
+              }
             >
-              <ToggleMenu
-                name="Product Details"
-                data={product.details}
-                isAdmin={true}
-              />
-            </div>
-            {!openmodal.productdetail ? (
-              <PrimaryButton
-                color="#0097FA"
-                text="Add more detail"
-                onClick={() => {
-                  setglobalindex((prev) => ({
-                    ...prev,
-                    productdetailindex: -1,
-                  }));
-                  setopenmodal({ ...openmodal, productdetail: true });
-                }}
-                type="button"
-                radius="10px"
-                width="100%"
-                height="35px"
-              />
-            ) : (
-              <div ref={detailref} className="w-full h-full">
-                <DetailsModal />
-              </div>
-            )}
+              {openmodal.productdetail && (
+                <div ref={detailref} className="w-full scroll-mt-4">
+                  <DetailsModal />
+                </div>
+              )}
+            </ToggleMenu>
           </div>
         </div>
-      </SecondaryModal>
+      </Modal>
     </>
   );
 }

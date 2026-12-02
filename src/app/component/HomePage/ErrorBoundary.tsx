@@ -22,7 +22,7 @@ export class HomeErrorBoundary extends Component<Props, State> {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, errorInfo: any) {
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.log("Home page error:", error, errorInfo);
   }
 
@@ -48,8 +48,8 @@ export class HomeErrorBoundary extends Component<Props, State> {
               Something went wrong
             </h2>
             <p className="text-gray-500 text-center max-w-md">
-              We&apos;re having trouble loading this section. Please try refreshing
-              the page.
+              We&apos;re having trouble loading this section. Please try
+              refreshing the page.
             </p>
             <button
               onClick={() => window.location.reload()}
@@ -68,7 +68,7 @@ export class HomeErrorBoundary extends Component<Props, State> {
 
 export function HomeContainerSkeleton() {
   return (
-    <div className="w-[95vw] h-full flex flex-col items-center gap-y-5 animate-pulse">
+    <div className="w-[90vw] h-full flex flex-col items-center gap-y-5 animate-pulse">
       {[...Array(3)].map((_, idx) => (
         <div key={idx} className="w-full h-75 bg-gray-200 rounded-lg"></div>
       ))}

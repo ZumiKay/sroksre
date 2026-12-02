@@ -1,7 +1,8 @@
 "use client";
+import type { Variantcontainertype } from "../types";
 import React from "react";
 import { Button } from "@heroui/react";
-import { Selection } from "../../Button";
+import { SelectField } from "../../SelectField";
 import TemplateContainer, { AddTemplateModal } from "./TemplateContainer";
 import { NormalSkeleton } from "../../Banner";
 import { ModalOpenState } from "../types";
@@ -14,7 +15,7 @@ interface VariantTypeSelectionProps {
   templateManager: UseTemplateManagerReturn;
   open: ModalOpenState;
   setOpen: React.Dispatch<React.SetStateAction<ModalOpenState>>;
-  setNew: React.Dispatch<React.SetStateAction<any>>;
+  setNew: React.Dispatch<React.SetStateAction<Variantcontainertype>>;
   onSelectTemplate: (id: number) => void;
   setSuccessMessage?: React.Dispatch<React.SetStateAction<string>>;
 }
@@ -31,18 +32,18 @@ export const VariantTypeSelection: React.FC<VariantTypeSelectionProps> = ({
   return (
     <>
       <div className="w-[90%]">
-        <Selection
-          default="Choose Variant Type"
-          style={{ width: "100%" }}
-          onChange={(e) => {
+        <SelectField
+          placeholder="Choose Variant Type"
+          value=""
+          onChange={(value) => {
             variantManager.setTemp({
               name: "",
               value: [],
-              type: e.target.value as VariantTypeEnum,
+              type: value as VariantTypeEnum,
             });
             setNew("info");
           }}
-          data={[
+          options={[
             {
               label: "Color",
               value: VariantTypeEnum.color,
@@ -83,7 +84,7 @@ export const VariantTypeSelection: React.FC<VariantTypeSelectionProps> = ({
             <NormalSkeleton width="100%" height="50px" count={3} />
           ) : (
             <TemplateContainer
-              data={templateManager.templates.map((item: any) => ({
+              data={templateManager.templates.map((item) => ({
                 id: item.id,
                 val: item.variant?.option_title ?? "",
                 type: item.variant?.option_type ?? "",

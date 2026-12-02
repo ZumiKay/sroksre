@@ -19,6 +19,7 @@ const allAdminRoute: Map<string, methodtype[]> = new Map([
   ["/home/banner", ["GET"]],
   ["/home", ["POST", "PUT", "DELETE", "GET"]],
   ["/users/logout", ["DELETE"]],
+  ["/socket/token", ["GET"]],
 ]);
 
 const allPublicRoute: Map<string, methodtype[]> = new Map([
@@ -31,6 +32,8 @@ const allPublicRoute: Map<string, methodtype[]> = new Map([
   ["/order/cart/check", ["POST"]],
   ["/users/vfy", ["POST"]],
   ["/users/vfy/check", ["POST"]],
+  // Called by PayPal, not a user; the handler verifies PayPal's signature.
+  ["/paypal/webhook", ["POST"]],
 ]);
 
 const userRoute: Map<string, methodtype[]> = new Map([
@@ -40,9 +43,8 @@ const userRoute: Map<string, methodtype[]> = new Map([
   ["/order", ["POST", "PUT", "GET", "DELETE"]],
   ["/order/cart", ["POST", "GET", "DELETE"]],
   ["/users/info", ["GET", "DELETE"]],
-  // Two-factor setup; the handler itself requires an admin.
+  ["/users/notification", ["GET", "DELETE"]],
   ["/users/mfa", ["GET", "POST"]],
-  // Confirm a delete; the handler checks admin rights for "delete_users".
   ["/users/confirm", ["GET", "POST"]],
   ["/users/logout", ["DELETE"]],
 ]);
@@ -81,10 +83,6 @@ export const VerifyApiRoute = (
   return { success: true };
 };
 
-/**
- * True when only admins may call this route. Mirrors VerifyApiRoute's
- * order: public and user routes win over the admin list.
- */
 export const isAdminOnlyRoute = (url: string, method: methodtype): boolean => {
   const normalizedUrl = url.toLowerCase();
   if (allPublicRoute.get(normalizedUrl)?.includes(method)) return false;

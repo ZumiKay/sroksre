@@ -31,7 +31,6 @@ export const PageHeader = ({
             },
             name: "",
           }}
-          style={{ marginTop: "-5%" }}
         />
       )}
 

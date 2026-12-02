@@ -1,12 +1,12 @@
 "use client";
 import { Button, Card, Skeleton } from "@heroui/react";
-import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
 import { Orderpricetype } from "@/src/types/order.type";
-import PrimaryButton from "../Button";
 
 export const BannerSkeleton = () => {
   return (
@@ -78,33 +78,34 @@ export const SlideShow = (props: bannerprops) => {
     if (side === "next") {
       setCurrentSlide((prev) => (prev + 1) % props.data.length);
     } else {
-      setCurrentSlide((prev) => (prev === 0 ? props.data.length - 1 : prev - 1));
+      setCurrentSlide((prev) =>
+        prev === 0 ? props.data.length - 1 : prev - 1,
+      );
     }
   };
 
   return (
-    <div className="banner__container w-full h-fit relative overflow-x-hidden shadow-2xl rounded-2xl">
-      <div className="w-full h-auto max-h-[80vh] min-h-[260px] sm:min-h-[380px] md:min-h-[480px] relative overflow-hidden">
+    <div className="banner__container w-full max-w-[142vh] mx-auto h-fit relative overflow-x-hidden shadow-2xl rounded-2xl">
+      <div className="w-full aspect-video relative overflow-hidden">
         <AnimatePresence initial={false} mode="wait">
           {props.data.map(
             (data, idx) =>
               idx === currentSlide && (
-                <div key={idx} className="w-full h-auto relative">
+                <div key={idx} className="w-full h-full relative">
                   <motion.div
                     initial={{ opacity: 0, scale: 1.1 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 1.2, ease: "easeOut" }}
-                    className="w-full h-auto"
+                    className="absolute inset-0 overflow-hidden bg-gray-900"
                   >
                     <Image
                       alt={data.name ?? `Slide ${idx + 1}`}
                       src={data.img}
                       preload={true}
-                      width={1000}
-                      height={1000}
-                      sizes="100vw"
-                      className="w-full h-auto min-h-[260px] sm:min-h-[380px] md:min-h-[480px] object-cover relative"
+                      fill
+                      sizes="90vw"
+                      className="object-cover object-center"
                     />
                   </motion.div>
                   {/* Gradient overlay for better text readability */}
@@ -117,8 +118,10 @@ export const SlideShow = (props: bannerprops) => {
                       ease: "easeInOut",
                       delay: 0.3,
                     }}
-                    onClick={() => data.link && (window.location.href = data.link)}
-                    className="title w-[90%] cursor-pointer text-2xl sm:text-4xl md:text-5xl text-white font-bold absolute bottom-6 sm:bottom-12 left-4 sm:left-8 drop-shadow-2xl hover:text-blue-300 transition-colors duration-300 line-clamp-2"
+                    onClick={() =>
+                      data.link && (window.location.href = data.link)
+                    }
+                    className="title w-[80%] cursor-pointer text-lg sm:text-4xl md:text-5xl text-white font-bold absolute bottom-3 sm:bottom-12 left-3 sm:left-8 drop-shadow-2xl hover:text-blue-300 transition-colors duration-300 line-clamp-2"
                   >
                     {data.name}
                   </motion.h3>
@@ -131,13 +134,20 @@ export const SlideShow = (props: bannerprops) => {
       <div className="control_item h-fit min-h-15 w-full flex flex-row justify-between items-center bg-linear-to-r from-gray-800 via-gray-700 to-gray-800 flex-wrap px-4 py-2 shadow-lg">
         {props.data[currentSlide].link && (
           <Button
-            className="bg-linear-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold max-w-md rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-            size="lg"
-            onPress={() => router.replace(props.data[currentSlide].link as string)}
+            className="bg-slate-500 text-white font-bold max-w-md rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
+            size="sm"
+            onPress={() =>
+              router.replace(props.data[currentSlide].link as string)
+            }
           >
             <span className="flex items-center gap-2">
               Learn More
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -148,15 +158,15 @@ export const SlideShow = (props: bannerprops) => {
             </span>
           </Button>
         )}
-        <div className="indicator justify-end w-full flex flex-row gap-x-2 pr-2">
+        <div className="indicator justify-end w-full flex flex-row gap-x-5 pr-2">
           {props.data.map((data, idx) => (
             <div
               key={idx}
               onClick={() => handleIndicatorClick(idx)}
-              className="w-12.5 h-12.5 flex flex-col justify-center cursor-pointer group"
+              className="w-24 h-12.5 flex flex-col justify-center cursor-pointer group"
             >
               <Image
-                className={`object-cover w-11 h-11 rounded-lg transition-all duration-300 ${
+                className={`object-cover w-24 h-11 rounded-lg transition-all duration-300 ${
                   currentSlide === idx
                     ? "border-3 border-blue-400 ring-2 ring-blue-300 ring-offset-2 ring-offset-gray-800 shadow-lg scale-110"
                     : "border-2 border-gray-600 opacity-60 hover:opacity-100 hover:border-gray-400 hover:scale-105"
@@ -179,11 +189,17 @@ export const SlideShow = (props: bannerprops) => {
         </div>
       </div>
       <div
-        className="w-fit h-fit absolute top-[45%] cursor-pointer left-4 transition-all opacity-70 hover:scale-110 hover:opacity-100 active:scale-95 z-10"
+        hidden
+        className="w-fit h-fit absolute top-[45%] cursor-pointer left-2 sm:left-4 transition-all opacity-70 hover:scale-110 hover:opacity-100 active:scale-95 z-10"
         onClick={() => handleNavigate("prev")}
       >
-        <div className="arrow text-[28px] grid place-content-center bg-linear-to-br from-gray-900 to-black backdrop-blur-xs border-2 border-white/30 w-15 h-15 rounded-full text-white shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 hover:border-blue-400">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="arrow text-[28px] grid place-content-center bg-linear-to-br from-gray-900 to-black backdrop-blur-xs border-2 border-white/30 w-9 h-9 sm:w-15 sm:h-15 rounded-full text-white shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 hover:border-blue-400">
+          <svg
+            className="w-4 h-4 sm:w-6 sm:h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -194,12 +210,23 @@ export const SlideShow = (props: bannerprops) => {
         </div>
       </div>
       <div
-        className="w-fit h-fit absolute top-[45%] cursor-pointer right-4 transition-all opacity-70 hover:scale-110 hover:opacity-100 active:scale-95 z-10"
+        hidden
+        className="w-fit h-fit absolute top-[45%] cursor-pointer right-2 sm:right-4 transition-all opacity-70 hover:scale-110 hover:opacity-100 active:scale-95 z-10"
         onClick={() => handleNavigate("next")}
       >
-        <div className="arrow text-[28px] grid place-content-center bg-linear-to-br from-gray-900 to-black backdrop-blur-xs border-2 border-white/30 w-15 h-15 rounded-full text-white shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 hover:border-blue-400">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
+        <div className="arrow text-[28px] grid place-content-center bg-linear-to-br from-gray-900 to-black backdrop-blur-xs border-2 border-white/30 w-9 h-9 sm:w-15 sm:h-15 rounded-full text-white shadow-2xl hover:shadow-blue-500/50 transition-all duration-300 hover:border-blue-400">
+          <svg
+            className="w-4 h-4 sm:w-6 sm:h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={3}
+              d="M9 5l7 7-7 7"
+            />
           </svg>
         </div>
       </div>
@@ -207,104 +234,112 @@ export const SlideShow = (props: bannerprops) => {
   );
 };
 
-interface Categorycardprops {
-  data: {
-    image: {
-      url: string;
-      name: string;
-    };
-    name: string;
-    link?: string;
-  };
-}
-const CategoryCard = (props: Categorycardprops) => {
-  const router = useRouter();
-  return (
-    <motion.div
-      key={props.data.name}
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-      className="cate_card relative w-85 max-smallest_tablet:w-full rounded-3xl overflow-hidden shadow-xl hover:shadow-2xl transition-shadow duration-500 group cursor-pointer select-none"
-      onClick={() => props.data.link && router.push(props.data.link)}
-    >
-      <div className="relative h-115 overflow-hidden">
-        <motion.div
-          initial={{ scale: 1.08, opacity: 0 }}
-          whileInView={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.9, ease: "easeOut" }}
-          className="relative w-full h-full"
-        >
-          <Image
-            fill
-            sizes="(max-width: 650px) 100vw, 340px"
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-            preload={true}
-            src={props.data.image.url}
-            alt={props.data.image.name}
-          />
-        </motion.div>
-        <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent" />
+type CategoryBannerSize = "small" | "normal";
 
-        <div className="absolute bottom-0 left-0 right-0 px-6 pb-6 flex items-end justify-between gap-3">
-          <h3 className="text-2xl font-extrabold text-white leading-tight drop-shadow-md translate-y-1 group-hover:translate-y-0 transition-transform duration-300">
-            {props.data.name}
-          </h3>
-          <span className="shrink-0 w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0 transition-all duration-300 shadow-lg">
+/** Image shape per banner size: Normal is 16:9, Small is cropped at 4:3 */
+const CATEGORY_RATIO: Record<CategoryBannerSize, number> = {
+  normal: 16 / 9,
+  small: 4 / 3,
+};
+
+interface CategoryItem {
+  image: {
+    url: string;
+    name: string;
+  };
+  name: string;
+  link?: string;
+  size?: CategoryBannerSize;
+}
+
+const CategoryCard = ({ data }: { data: CategoryItem }) => {
+  const ratio = CATEGORY_RATIO[data.size ?? "normal"];
+
+  const content = (
+    <>
+      <Image
+        fill
+        sizes="(min-width: 1024px) 50vw, 90vw"
+        className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+        src={data.image.url}
+        alt={data.image.name || data.name}
+      />
+      <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex items-end justify-between gap-3">
+        <h3 className="text-lg sm:text-2xl font-extrabold text-white leading-tight drop-shadow-md line-clamp-2">
+          {data.name}
+        </h3>
+        {data.link && (
+          <span className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center transition-all duration-300 sm:opacity-0 sm:translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100">
             <svg
-              className="w-5 h-5 text-white"
+              className="w-4 h-4 sm:w-5 sm:h-5 text-white"
               fill="none"
               stroke="currentColor"
               strokeWidth={2.5}
               viewBox="0 0 24 24"
+              aria-hidden
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M9 5l7 7-7 7"
+              />
             </svg>
           </span>
-        </div>
+        )}
       </div>
+    </>
+  );
 
-      <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-3xl">
-        <div className="absolute -inset-full top-0 h-full w-1/3 bg-linear-to-r from-transparent via-white/10 to-transparent skew-x-[-20deg] -translate-x-full group-hover:translate-x-[350%] transition-transform duration-700 ease-in-out" />
-      </div>
+  const cardClass =
+    "group relative block w-full h-full rounded-2xl overflow-hidden bg-gray-200 shadow-md hover:shadow-xl transition-shadow duration-300 outline-none focus-visible:ring-4 focus-visible:ring-blue-300";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.5, ease: "easeOut" }}
+      style={{
+        flex: `${ratio} 1 calc(${ratio} * var(--row-h))`,
+        maxWidth: `calc(${ratio} * var(--row-h) * 1.6)`,
+        aspectRatio: `${ratio}`,
+      }}
+      className="cate_card min-w-0"
+    >
+      {data.link ? (
+        <Link href={data.link} className={cardClass}>
+          {content}
+        </Link>
+      ) : (
+        <div className={cardClass}>{content}</div>
+      )}
     </motion.div>
   );
 };
 
 interface CategoryContainerProps {
   name?: string;
-  data: {
-    image: {
-      url: string;
-      name: string;
-    };
-    name: string;
-    link?: string;
-  }[];
+  data: CategoryItem[];
 }
 
 export const CategoryContainer = ({ name, data }: CategoryContainerProps) => {
   return (
-    <div key={name} className="w-full h-fit">
-      <h3 className="title w-full h-fit text-4xl text-left bg-linear-to-r from-gray-900 via-gray-800 to-gray-900 bg-clip-text text-transparent font-black mb-8 flex items-center gap-3">
-        <div className="w-2 h-10 bg-linear-to-b from-blue-500 to-purple-600 rounded-full"></div>
-        {name}
-      </h3>
+    <section className="w-full h-fit flex flex-col gap-6">
+      {name && (
+        <h2 className="title w-full text-2xl sm:text-4xl text-left text-gray-900 font-black flex items-center gap-3">
+          <span className="w-1.5 sm:w-2 h-7 sm:h-10 bg-linear-to-b from-blue-500 to-purple-600 rounded-full shrink-0" />
+          {name}
+        </h2>
+      )}
 
-      <div className="categories mt-8 w-full h-fit flex flex-row flex-wrap justify-center gap-8">
+      {/* Row height for the justified layout, per screen size */}
+      <div className="categories w-full flex flex-row flex-wrap justify-center gap-3 sm:gap-4 [--row-h:11rem] sm:[--row-h:12.5rem] lg:[--row-h:16rem]">
         {data.map((cate, idx) => (
-          <CategoryCard
-            key={idx}
-            data={{
-              image: cate.image,
-              name: cate.name,
-              link: cate.link,
-            }}
-          />
+          <CategoryCard key={idx} data={cate} />
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -321,58 +356,68 @@ interface BannerProps {
 }
 
 export const Banner: React.FC<BannerProps> = (props) => {
-  const imgref = useRef(null);
-  const { scrollYProgress } = useScroll({
-    target: imgref,
-    offset: ["start end", "end start"],
-  });
-  const translateY = useTransform(scrollYProgress, [0, 1], ["10%", "-2%"]);
+  const { name, link, image } = props.data;
+  const hasText = !!name || !!link;
   return (
     <div
-      key={props.data.name}
+      key={name}
       style={props.style}
-      className="w-full h-auto max-h-[90vh] flex flex-col overflow-hidden bg-white relative rounded-2xl shadow-2xl"
-      ref={imgref}
+      className="w-full max-w-[142vh] mx-auto aspect-video overflow-hidden bg-gray-900 relative rounded-2xl shadow-2xl"
     >
-      <motion.div style={{ translateY }} className="w-full h-auto">
-        <Image
-          src={props.data.image.url}
-          alt={props.data.image.name}
-          preload={true}
-          width={600}
-          height={600}
-          sizes="100vw"
-          className="object-cover w-full h-auto max-h-[90vh] min-h-[260px] sm:min-h-[400px] md:min-h-[500px]"
-        />
-      </motion.div>
-      {/* Gradient overlay for better text visibility */}
-      <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
-      <motion.h3
-        initial={{ paddingLeft: "0px", opacity: 0 }}
-        whileInView={{ paddingLeft: "20px", opacity: 1 }}
-        transition={{
-          duration: 1.5,
-          ease: "easeOut",
-        }}
-        className="w-[90%] h-fit absolute bottom-20 sm:bottom-28 md:bottom-32 text-white font-black text-2xl sm:text-4xl md:text-5xl drop-shadow-2xl line-clamp-2"
-      >
-        {props.data.name}
-      </motion.h3>
-      {props.data.link && (
-        <div className="absolute bottom-4 sm:bottom-10 left-4 sm:left-12.5">
-          <PrimaryButton
-            text="Learn More"
-            width="220px"
-            height="50px"
-            type="button"
-            radius="12px"
-            color="#3B82F6"
-            hoverColor="#2563EB"
-            onClick={() => (window.location.href = props.data.link as string)}
-          />
-        </div>
+      <Image
+        src={image.url}
+        alt={image.name}
+        preload={true}
+        fill
+        sizes="(min-width: 1280px) 1280px, 100vw"
+        className="object-cover object-center"
+      />
+      {hasText && (
+        // Gradient overlay for better text visibility
+        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
+      )}
+      {name && (
+        <motion.h3
+          initial={{ paddingLeft: "0px", opacity: 0 }}
+          whileInView={{ paddingLeft: "20px", opacity: 1 }}
+          transition={{
+            duration: 1.5,
+            ease: "easeOut",
+          }}
+          className={`w-[90%] h-fit absolute left-0 text-white font-black text-lg sm:text-4xl md:text-5xl drop-shadow-2xl line-clamp-2 ${
+            link
+              ? "bottom-14 sm:bottom-28 md:bottom-32"
+              : "bottom-4 sm:bottom-10"
+          }`}
+        >
+          {name}
+        </motion.h3>
+      )}
+      {link && (
+        <button
+          type="button"
+          onClick={() => (window.location.href = link)}
+          className="absolute bottom-3 sm:bottom-10 left-4 sm:left-12.5 h-9 sm:h-12.5 px-4 sm:px-0 sm:w-55 rounded-lg sm:rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm sm:text-[15px] font-semibold shadow-xs hover:shadow-md transition-all duration-300 hover:-translate-y-0.5"
+        >
+          Learn More
+        </button>
       )}
     </div>
+  );
+};
+
+/** Spinner over a product card while its page is loading */
+const ProductCardPending = () => {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={`absolute inset-0 z-10 grid place-content-center bg-white/50 transition-opacity duration-200 ${
+        pending ? "opacity-100" : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <span className="w-9 h-9 rounded-full border-3 border-gray-300 border-t-gray-900 animate-spin" />
+    </span>
   );
 };
 
@@ -387,18 +432,18 @@ interface ProductCardProps {
 }
 export const ProductCard = (props: ProductCardProps) => {
   return (
-    <div
-      key={props.id}
-      className="card w-68 sm:w-80 md:w-87.5 shrink-0 h-fit flex flex-col bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden group cursor-pointer border border-gray-100"
-      onClick={() => (window.location.href = `/product/detail/${props.id}`)}
+    <Link
+      href={`/product/detail/${props.id}`}
+      className="card relative w-68 sm:w-80 md:w-87.5 shrink-0 h-fit flex flex-col bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden group cursor-pointer border border-gray-100 outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
     >
+      <ProductCardPending />
       <div className="relative overflow-hidden bg-gray-50">
         <Image
           src={props.img.url}
           alt={props.img.name}
-          preload={true}
-          width={"600"}
-          height={"600"}
+          width={600}
+          height={600}
+          sizes="(min-width: 768px) 350px, (min-width: 640px) 320px, 272px"
           loading="lazy"
           className="w-full h-80 sm:h-110 md:h-125 object-contain transition-transform duration-700 group-hover:scale-110"
         />
@@ -422,7 +467,10 @@ export const ProductCard = (props: ProductCardProps) => {
               {`$${props.price.price.toFixed(2)}`}
             </h3>
             <div className="ml-auto bg-red-50 text-red-600 px-3 py-1 rounded-full text-sm font-semibold">
-              Save ${(props.price.price - (props.price.discount.newprice || 0)).toFixed(2)}
+              Save $
+              {(
+                props.price.price - (props.price.discount.newprice || 0)
+              ).toFixed(2)}
             </div>
           </div>
         ) : (
@@ -431,7 +479,7 @@ export const ProductCard = (props: ProductCardProps) => {
           )}`}</h3>
         )}
       </div>
-    </div>
+    </Link>
   );
 };
 

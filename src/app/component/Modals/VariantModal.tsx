@@ -4,10 +4,10 @@ import {
   useGlobalStore,
 } from "@/src/context/GlobalContext";
 import { errorToast } from "../Loading";
-import { SubmitEvent, useEffect, useState, useCallback, useMemo } from "react";
+import { SubmitEvent, useEffect, useState, useCallback, useMemo, useEffectEvent } from "react";
 import { ApiRequest, Delayloading } from "@/src/context/CustomHook";
 import tinycolor from "tinycolor2";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import Variantimg from "../../../../public/Image/Variant.png";
 import Variantstockimg from "../../../../public/Image/Stock.png";
 import { ManageStockContainer } from "./VariantModalComponent";
@@ -36,7 +36,16 @@ import {
   Stocktype,
   VariantValueObjType,
   VariantTypeEnum,
+  Varianttype,
+  VariantCondition,
 } from "@/src/types/product.type";
+import {
+  allowedTriggerTitles,
+  optionValue,
+  parseCondition,
+  removeConditionsOn,
+  updateConditionsAfterEdit,
+} from "@/src/lib/variantCondition";
 import VariantSectionEditor from "./Variantcomponent/VariantSectionEditor";
 
 export { Colorinitalize, ArraysAreEqualSets };
@@ -90,6 +99,9 @@ export const Variantcontainer = ({
     undefined,
   );
   const [variantOptional, setVariantOptional] = useState(false);
+  // Add-on condition for the variant being created/edited
+  const [variantCondition, setVariantCondition] =
+    useState<VariantCondition | null>(null);
 
   // Search and filter state for large data handling
   const [searchQuery, setSearchQuery] = useState("");
@@ -155,14 +167,17 @@ export const Variantcontainer = ({
     }
   }, [reloaddata, editindex, type, fetchstock, closename, openmodal]);
 
+  const loadTemplates = useEffectEvent(() => templateManager.fetchTemplates());
   useEffect(() => {
-    templateManager.fetchTemplates();
+    loadTemplates();
   }, [templateManager.reloadTemp]);
 
   // Reset to first page when search query changes
-  useEffect(() => {
+  const [lastQuery, setLastQuery] = useState(searchQuery);
+  if (lastQuery !== searchQuery) {
+    setLastQuery(searchQuery);
     setCurrentPage(1);
-  }, [searchQuery]);
+  }
 
   // Handler functions
   const handleCreate = useCallback(
@@ -181,6 +196,11 @@ export const Variantcontainer = ({
 
       if (isEditing && (!currentVariants || currentVariants.length === 0)) {
         errorToast("Error Occured");
+        return;
+      }
+
+      if (variantCondition && variantCondition.values.length === 0) {
+        errorToast("Pick at least one option that unlocks this add-on");
         return;
       }
 
@@ -212,16 +232,36 @@ export const Variantcontainer = ({
         price: variantPrice,
         optional: variantOptional,
         sectionId: sectionId ?? undefined,
+        condition: variantCondition,
       };
 
       let updatedVariants: typeof currentVariants;
       let updatedStock: Stocktype[] | undefined;
+      // Add-ons whose condition follows this variant's rename/value edits
+      let changedDependents: Varianttype[] = [];
 
       // Handle editing mode
       if (isEditing && currentVariants) {
         updatedVariants = currentVariants.map((v, idx) =>
           idx === variantManager.added ? variantData : v,
         );
+
+        const previous = currentVariants[variantManager.added];
+        if (previous) {
+          const result = updateConditionsAfterEdit(
+            updatedVariants,
+            {
+              title: previous.option_title,
+              values: previous.option_value.map(optionValue),
+            },
+            {
+              title: variantData.option_title,
+              values: variantData.option_value.map(optionValue),
+            },
+          );
+          updatedVariants = result.variants;
+          changedDependents = result.changed;
+        }
 
         // Update stock if exists
         if (product.Stock?.length) {
@@ -248,7 +288,9 @@ export const Variantcontainer = ({
             "JSON",
             {
               id: product.id,
-              Variant: variantData,
+              Variant: changedDependents.length
+                ? [variantData, ...changedDependents]
+                : variantData,
               type: "editvariant",
             },
           );
@@ -271,7 +313,7 @@ export const Variantcontainer = ({
               idx === updatedVariants!.length - 1 ? variantData : v,
             );
           }
-        } catch (error) {
+        } catch {
           errorToast("Network error occurred");
           setLoading?.(false);
           return;
@@ -292,6 +334,7 @@ export const Variantcontainer = ({
       variantManager.setName("");
       setVariantPrice(undefined);
       setVariantOptional(false);
+      setVariantCondition(null);
 
       // Show success message
       setSuccessMessage(
@@ -311,6 +354,7 @@ export const Variantcontainer = ({
       setproduct,
       variantPrice,
       variantOptional,
+      variantCondition,
       sectionId,
     ],
   );
@@ -325,7 +369,6 @@ export const Variantcontainer = ({
           name: data.name ?? "",
           color: { hex: data.val as string, rgb: rgb },
           price: data.price ? parseFloat(data.price) : undefined,
-          qty: data.qty,
         });
         setOpen((prev) => ({ ...prev, addcolor: true }));
       } else {
@@ -336,14 +379,12 @@ export const Variantcontainer = ({
         if (typeof data === "string") {
           variantManager.setOption(data);
           variantManager.setOptionPrice(undefined);
-          variantManager.setOptionQty(undefined);
         } else {
           const objData = data as VariantValueObjType;
           variantManager.setOption(objData.val);
           variantManager.setOptionPrice(
             objData.price ? parseFloat(objData.price) : undefined,
           );
-          variantManager.setOptionQty(objData.qty);
         }
 
         setOpen((prev) => ({ ...prev, addoption: true }));
@@ -383,6 +424,7 @@ export const Variantcontainer = ({
         variantManager.setAdded(idx);
         setVariantPrice(variantToEdit.price);
         setVariantOptional(variantToEdit.optional ?? false);
+        setVariantCondition(parseCondition(variantToEdit.condition));
         setNew("info");
       }
     },
@@ -394,7 +436,11 @@ export const Variantcontainer = ({
       const { Variant: variants, Stock: varaintstock } = product;
       if (!variants || idx < 0 || idx >= variants.length) return;
 
-      const updatedVariants = variants.filter((_, i) => i !== idx);
+      // Add-ons that depended on the deleted variant become always available
+      const updatedVariants = removeConditionsOn(
+        variants.filter((_, i) => i !== idx),
+        [variants[idx].option_title],
+      ).variants;
 
       setproduct((prev) => ({
         ...prev,
@@ -424,10 +470,15 @@ export const Variantcontainer = ({
       if (!variants || variantIds.length === 0) return;
 
       // Filter out the variants with the given IDs
-      const updatedVariants = variants.filter((v) => {
+      const isDeleted = (v: Varianttype) => {
         const vId = v.id ?? v.tempId;
-        return !vId || !variantIds.includes(vId);
-      });
+        return !!vId && variantIds.includes(vId);
+      };
+      // Add-ons that depended on a deleted variant become always available
+      const updatedVariants = removeConditionsOn(
+        variants.filter((v) => !isDeleted(v)),
+        variants.filter(isDeleted).map((v) => v.option_title),
+      ).variants;
 
       setproduct((prev) => ({
         ...prev,
@@ -484,13 +535,43 @@ export const Variantcontainer = ({
         variantManager.setName(selectedTemp.variant?.option_title ?? "");
         variantManager.setTemp({
           name: selectedTemp.variant?.option_title ?? "",
-          type: selectedTemp.variant?.option_type as any,
-          value: selectedTemp.variant?.option_value as any,
+          type: selectedTemp.variant?.option_type as Varianttype["option_type"],
+          value: selectedTemp.variant?.option_value as Varianttype["option_value"],
         });
         setNew("info");
       }
     },
     [templateManager, variantManager],
+  );
+
+  const handleSaveUpdateSubStock = useCallback(
+    async (Stock: Array<Stocktype>) => {
+      setMainLoading(true);
+      const res = await ApiRequest(
+        "/api/products/crud",
+        undefined,
+        "PUT",
+        "JSON",
+        {
+          id: editindex,
+          Stock,
+          type: "editvariantstock",
+        },
+      );
+      setMainLoading(false);
+
+      if (!res.success) {
+        errorToast("Error occurred");
+        return;
+      }
+
+      setSuccessMessage("Stock updated successfully");
+      setTimeout(() => setSuccessMessage(""), 3000);
+      stockManager.setEditStockIdx(-1);
+      stockManager.resetStockState();
+      setNew("stock");
+    },
+    [editindex, stockManager],
   );
 
   const handleCreateAndUpdateVariantStock = useCallback(
@@ -546,47 +627,7 @@ export const Variantcontainer = ({
         setNew("stock");
       }
     },
-    [
-      product.Stock,
-      product.Variant,
-      stockManager,
-      variantManager,
-      editindex,
-      closename,
-      setproduct,
-      setopenmodal,
-      setSuccessMessage,
-    ],
-  );
-
-  const handleSaveUpdateSubStock = useCallback(
-    async (Stock: Array<Stocktype>) => {
-      setMainLoading(true);
-      const res = await ApiRequest(
-        "/api/products/crud",
-        undefined,
-        "PUT",
-        "JSON",
-        {
-          id: editindex,
-          Stock,
-          type: "editvariantstock",
-        },
-      );
-      setMainLoading(false);
-
-      if (!res.success) {
-        errorToast("Error occurred");
-        return;
-      }
-
-      setSuccessMessage("Stock updated successfully");
-      setTimeout(() => setSuccessMessage(""), 3000);
-      stockManager.setEditStockIdx(-1);
-      stockManager.resetStockState();
-      setNew("stock");
-    },
-    [editindex, stockManager],
+    [product.Stock, product.Variant, stockManager, editindex, setproduct, variantManager, closename, setopenmodal, handleSaveUpdateSubStock],
   );
 
   /**
@@ -694,17 +735,7 @@ export const Variantcontainer = ({
 
     // Default: Return to home screen
     setNew("none");
-  }, [
-    newadd,
-    editindex,
-    editSectionId,
-    accessFromSection,
-    product.Variant,
-    product.Variantsection,
-    closeModal,
-    resetSectionState,
-    handleCreateAndUpdateVariantStock,
-  ]);
+  }, [newadd, editindex, editSectionId, accessFromSection, product.Variant, closeModal, resetSectionState, handleCreateAndUpdateVariantStock]);
 
   // Title + one-line explanation for the current screen
   const screen = useMemo(() => {
@@ -765,6 +796,27 @@ export const Variantcontainer = ({
 
   const hasVariants = !!product.Variant && product.Variant.length > 0;
 
+  // Variants the one being edited can depend on (excludes itself and any
+  // variant that already depends on it)
+  const conditionTriggers = useMemo(() => {
+    const variants = product.Variant ?? [];
+    const editing =
+      variantManager.added !== -1 ? variants[variantManager.added] : undefined;
+    const title = editing?.option_title ?? variantManager.name;
+    const allowed = new Set(allowedTriggerTitles(title, variants));
+    return variants
+      .filter((v) => v !== editing && allowed.has(v.option_title))
+      .map((v) => ({
+        title: v.option_title,
+        options: v.option_value.map((o) => ({
+          value: optionValue(o),
+          label: typeof o === "string" ? o : (o.name ?? o.val),
+          color:
+            v.option_type === VariantTypeEnum.color ? optionValue(o) : undefined,
+        })),
+      }));
+  }, [product.Variant, variantManager.added, variantManager.name]);
+
   const handleVariantSectionSelect = () => {
     //Generate Temp id for variant section
     const isVariantSection =
@@ -791,7 +843,7 @@ export const Variantcontainer = ({
   };
 
   return (
-    <SecondaryModal
+    <Modal
       size="4xl"
       open={
         closename
@@ -884,6 +936,7 @@ export const Variantcontainer = ({
               variantManager.setEdit(-1);
               setVariantPrice(undefined);
               setVariantOptional(false);
+              setVariantCondition(null);
               setNew("type");
             }}
             searchQuery={searchQuery}
@@ -951,6 +1004,9 @@ export const Variantcontainer = ({
             setPrice={setVariantPrice}
             optional={variantOptional}
             setOptional={setVariantOptional}
+            condition={variantCondition}
+            setCondition={setVariantCondition}
+            conditionTriggers={conditionTriggers}
             variantSections={product.Variantsection}
           />
         )}
@@ -1052,6 +1108,6 @@ export const Variantcontainer = ({
           </button>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };

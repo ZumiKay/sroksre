@@ -1,39 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import ReactDOMServer from "react-dom/server";
 import { useRouter } from "next/navigation";
 import {
   PayPalScriptProvider,
   PayPalButtons,
   usePayPalScriptReducer,
 } from "@paypal/react-paypal-js";
-import { Allstatus, Ordertype } from "@/src/types/order.type";
-import {
-  captureOrder,
-  createPaypalOrder,
-  updateStatus,
-} from "@/src/app/checkout/action";
-import { ApiRequest } from "@/src/context/CustomHook";
+import { Ordertype } from "@/src/types/order.type";
+import { confirmPayment, createPaypalOrder } from "@/src/app/checkout/action";
 import { useGlobalStore } from "@/src/context/GlobalContext";
-import { SendNotification, useSocket } from "@/src/context/SocketContext";
 import { errorToast, successToast } from "../Loading";
-import { OrderReceiptTemplate } from "../EmailTemplate";
 import useCheckSession from "@/src/hooks/useCheckSession";
 
-// -----------------------------------------------------------------------------
-// PaypalButtonWrapper – renders the PayPal button UI with loading states
-// -----------------------------------------------------------------------------
-
 function PaypalButtonWrapper({
-  orderId,
-  order,
-  encripyid,
   onCreateOrder,
   onApproveOrder,
 }: {
-  orderId: string;
-  encripyid: string;
   order: Ordertype;
   onCreateOrder: () => Promise<string>;
   onApproveOrder: (data: unknown, actions: unknown) => Promise<void>;
@@ -106,10 +89,6 @@ function PaypalButtonWrapper({
   );
 }
 
-// -----------------------------------------------------------------------------
-// Paypalbutton – public component
-// -----------------------------------------------------------------------------
-
 export function Paypalbutton({
   orderId,
   order,
@@ -120,7 +99,6 @@ export function Paypalbutton({
   order: Ordertype;
 }) {
   const router = useRouter();
-  const socket = useSocket();
   const setcarttotal = useGlobalStore((s) => s.setcarttotal);
   const { handleCheckSession } = useCheckSession();
 
@@ -139,7 +117,10 @@ export function Paypalbutton({
 
     const details = request.data?.details ?? [];
     if (process.env.NODE_ENV !== "production") {
-      console.error("[PayPal] createOrder details:", JSON.stringify(details, null, 2));
+      console.error(
+        "[PayPal] createOrder details:",
+        JSON.stringify(details, null, 2),
+      );
     }
     const detail = details[0];
     const msg = detail
@@ -149,61 +130,23 @@ export function Paypalbutton({
     throw new Error(msg);
   };
 
-  const handleApprove = async (data: any, actions: any) => {
+  const handleApprove = async (_data: unknown, actions: unknown) => {
     try {
-      const request = await captureOrder.bind(null, data.orderID)();
-      if (!request.success) {
-        errorToast(request.message ?? "Server error");
+      // The server captures and verifies the payment itself; the browser only
+      // reports that the buyer approved it in PayPal.
+      const result = await confirmPayment(orderId);
+
+      if (!result.success) {
+        if (result.message === "INSTRUMENT_DECLINED") {
+          const restart = (actions as { restart?: () => Promise<void> | void })
+            ?.restart;
+          if (restart) return await restart();
+        }
+        errorToast(result.message ?? "Payment failed, please try again!");
         return;
       }
 
-      const orderData = request.data;
-      const errorDetail = orderData?.details?.[0];
-
-      if (errorDetail?.issue === "INSTRUMENT_DECLINED") {
-        return actions.restart();
-      } else if (errorDetail) {
-        throw new Error(`${errorDetail.description} (${orderData.debug_id})`);
-      } else if (!orderData.purchase_units) {
-        throw new Error(JSON.stringify(orderData));
-      }
-
-      const policyRes = await ApiRequest(
-        "/api/policy?type=email",
-        undefined,
-        "GET",
-      );
-      if (!policyRes.success) throw new Error("Error Occurred");
-
-      const paidOrder = { ...order, status: Allstatus.paid };
-      const htmltemplate = ReactDOMServer.renderToString(
-        <OrderReceiptTemplate order={paidOrder} isAdmin={false} />,
-      );
-      const adminhtmltemplate = ReactDOMServer.renderToString(
-        <OrderReceiptTemplate order={paidOrder} isAdmin={true} />,
-      );
-
-      const makeReq = await updateStatus.bind(
-        null,
-        orderId,
-        htmltemplate,
-        adminhtmltemplate,
-      )();
-
-      if (!makeReq.success) {
-        errorToast(makeReq.message ?? "");
-        return;
-      }
-
-      await SendNotification(
-        {
-          type: "New Order",
-          content: `Order #${orderId} has requested`,
-          checked: false,
-          link: `${process.env.NEXT_PUBLIC_BASE_URL}/dashboard/order?&q=${orderId}`,
-        },
-        socket,
-      );
+      // Admins get the live "new order" alert from the server (confirmPayment)
 
       successToast("Purchase Complete");
       router.replace(`/checkout?orderid=${encripyid}&step=4`);
@@ -227,9 +170,7 @@ export function Paypalbutton({
       }}
     >
       <PaypalButtonWrapper
-        orderId={orderId}
         order={order}
-        encripyid={encripyid}
         onCreateOrder={createOrder}
         onApproveOrder={handleApprove}
       />

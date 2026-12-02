@@ -17,18 +17,15 @@ const API_ENDPOINTS = {
 } as const;
 
 export default function NavbarWrapper() {
-  const { handleCheckSession, sessionExpired, data, status } = useCheckSession();
+  const { sessionExpired, data, status } = useCheckSession();
   const [initialCartCount, setInitialCartCount] = useState(0);
   const [initialNotificationCount, setInitialNotificationCount] = useState(0);
   const [loading, setLoading] = useState(false);
-
-  // Refs for cleanup and preventing duplicate fetches
   const isFetchingRef = useRef(false);
   const hasFetchedRef = useRef(false);
 
   const userSession = useMemo(() => data as unknown as Usersessiontype, [data]);
 
-  // Memoized fetch function to prevent recreating on every render
   const fetchInitialData = useCallback(async () => {
     // Prevent duplicate fetches
     if (isFetchingRef.current || hasFetchedRef.current) return;
@@ -48,27 +45,20 @@ export default function NavbarWrapper() {
       // Mark as successfully fetched
       hasFetchedRef.current = true;
 
-      // Fetch role-specific data in parallel for better performance
-      if (userSession && userSession.role !== "ADMIN") {
-        // Fetch cart count for non-admin users
-        const cartResponse = await ApiRequest(
-          API_ENDPOINTS.CART_COUNT,
-          undefined,
-          "GET",
-        );
-        if (cartResponse.success) {
-          setInitialCartCount(cartResponse.data || 0);
-        }
-      } else if (userSession?.role === "ADMIN") {
-        // Fetch notification count for admin users
-        const notificationResponse = await ApiRequest(
-          API_ENDPOINTS.NOTIFICATION_CHECK,
-          undefined,
-          "GET",
-        );
-        if (notificationResponse.success) {
-          setInitialNotificationCount(notificationResponse.data?.length || 0);
-        }
+      if (!userSession) return;
+
+      const [notificationResponse, cartResponse] = await Promise.all([
+        ApiRequest(API_ENDPOINTS.NOTIFICATION_CHECK, undefined, "GET"),
+        userSession.role !== "ADMIN"
+          ? ApiRequest(API_ENDPOINTS.CART_COUNT, undefined, "GET")
+          : null,
+      ]);
+
+      if (notificationResponse.success) {
+        setInitialNotificationCount(notificationResponse.data?.length || 0);
+      }
+      if (cartResponse?.success) {
+        setInitialCartCount(cartResponse.data || 0);
       }
     } catch (error) {
       console.log("Error fetching initial data:", error);
@@ -77,10 +67,11 @@ export default function NavbarWrapper() {
       setLoading(false);
       isFetchingRef.current = false;
     }
-  }, [data, userSession, handleCheckSession]);
+  }, [userSession]);
 
   useEffect(() => {
     if (status === "authenticated" && data) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a request; the loading flag is set as it begins
       fetchInitialData();
     }
 

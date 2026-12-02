@@ -15,6 +15,8 @@ interface ContainerItem {
       id?: number;
       name?: string;
       image?: { url: string; name: string };
+      /** Banner size ("normal" | "small") */
+      type?: string;
       price?: Orderpricetype;
       promotionId?: string;
       parent_id?: string;
@@ -91,6 +93,7 @@ async function renderCategoryContainer(container: ContainerItem, idx: number) {
       },
       name: i.item.name ?? "",
       link: (await buildProductLink(i.item)) ?? "",
+      size: i.item.type === "small" ? ("small" as const) : ("normal" as const),
     })),
   );
   return <CategoryContainer key={idx} name={container.name} data={data} />;

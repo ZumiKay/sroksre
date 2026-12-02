@@ -1,7 +1,7 @@
 "use client";
-import React, { SetStateAction, useEffect, useMemo, useState } from "react";
+import React, { SetStateAction, useEffect, useMemo, useState, useEffectEvent } from "react";
 import { StaticImageData } from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import PrimaryButton from "../Button";
 import { CardSkeleton, SecondayCard } from "../Card";
 import { useGlobalStore } from "@/src/context/GlobalContext";
@@ -30,7 +30,6 @@ interface CartMenuProps {
 export function CartMenu({ img, setcart, setcarttotal }: CartMenuProps) {
   const setreloadcart = useGlobalStore((s) => s.setreloadcart);
   const router = useRouter();
-  const searchparams = useSearchParams();
   const [cartItem, setitem] = useState<Array<Productordertype> | []>([]);
   const [reloaddata, setreloaddata] = useState(true);
   const ref = useClickOutside(() => setcart(false));
@@ -47,7 +46,8 @@ export function CartMenu({ img, setcart, setcarttotal }: CartMenuProps) {
   useEffect(() => {
     document.body.style.overflowY = "hidden";
     return () => {
-      document.body.style.overflowY = "auto";
+      // Also undoes the hover lock below, which a programmatic close skips
+      document.body.style.overflow = "auto";
     };
   }, []);
 
@@ -74,8 +74,12 @@ export function CartMenu({ img, setcart, setcarttotal }: CartMenuProps) {
     setreloaddata(false);
   };
 
-  useEffect(() => {
+  const reloadCart = useEffectEvent(() => {
     if (reloaddata) fetchcart();
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a request; the loading flag is set as it begins
+    reloadCart();
   }, [reloaddata]);
 
   const removecart = async (id: number) => {
@@ -137,8 +141,7 @@ export function CartMenu({ img, setcart, setcarttotal }: CartMenuProps) {
   }, [cartVariantBreakDown]);
 
   const handleCheckout = async () => {
-    const params = new URLSearchParams(searchparams);
-
+    if (loading.checkout) return;
     if (!cartItem || cartItem.length === 0) {
       errorToast("No items in cart");
       return;
@@ -158,9 +161,13 @@ export function CartMenu({ img, setcart, setcarttotal }: CartMenuProps) {
         return;
       }
 
-      params.set("orderid", createOrder.data.encrypt ?? "");
-      params.set("step", "1");
+      // Fresh params: the current page's filters don't belong on checkout
+      const params = new URLSearchParams({
+        orderid: createOrder.data.encrypt ?? "",
+        step: "1",
+      });
       router.push(`/checkout?${params.toString()}`);
+      setcart(false);
     }
   };
 

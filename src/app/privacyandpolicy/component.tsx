@@ -1,14 +1,19 @@
 "use client";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSearchParams, useRouter } from "next/navigation";
-import PrimaryButton, { Selection } from "../component/Button";
-import { SecondaryModal } from "../component/Modals";
+import PrimaryButton from "../component/Button";
+import { SelectField } from "../component/SelectField";
+import { Modal } from "../component/Modals";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrash, faPlus, faChevronDown } from "@fortawesome/free-solid-svg-icons";
+import {
+  faTrash,
+  faPlus,
+  faChevronDown,
+} from "@fortawesome/free-solid-svg-icons";
 import { TextField } from "@mui/material";
 
 import { useGlobalStore } from "@/src/context/GlobalContext";
-import { ChangeEvent, useEffect, useState } from "react";
+import { ChangeEvent, useState } from "react";
 import {
   AddPolicyOrQuestion,
   Addpolicytype,
@@ -211,24 +216,16 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
   const setopenmodal = useGlobalStore((s) => s.setopenmodal);
   const [loading, setloading] = useState({ post: false, delete: false });
   const [isEdit, setisEdit] = useState<{ [key: string]: boolean }>({});
-  const [state, setstate] = useState<Addpolicytype>({
-    title: "",
-    Paragraph: [{ content: "" }],
-  });
-  const [question, setquestion] = useState<Array<Addquestiontype> | undefined>(
-    undefined,
+  // Editing starts from the policy or the questions passed in
+  const [state, setstate] = useState<Addpolicytype>(
+    () => plc ?? { title: "", Paragraph: [{ content: "" }] },
   );
-  const [type, settype] = useState<"Policy" | "Question">("Policy");
-
-  useEffect(() => {
-    if (plc) {
-      setstate(plc);
-      settype("Policy");
-    } else if (qa) {
-      setquestion(qa);
-      settype("Question");
-    }
-  }, []);
+  const [question, setquestion] = useState<Array<Addquestiontype> | undefined>(
+    () => (plc ? undefined : qa),
+  );
+  const [type, settype] = useState<"Policy" | "Question">(() =>
+    !plc && qa ? "Question" : "Policy",
+  );
 
   const AddMoreParagraph = () => {
     const updateparagraph = [...state.Paragraph];
@@ -270,9 +267,12 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
       setloading((prev) => ({ ...prev, delete: true }));
     }
     if (type === "Policy") {
-      setstate((prev) => ({ ...prev, Paragraph: updatestate }) as any);
+      setstate((prev) => ({
+        ...prev,
+        Paragraph: updatestate as Addpolicytype["Paragraph"],
+      }));
     } else {
-      setquestion(updatestate as any);
+      setquestion(updatestate as Addquestiontype[]);
     }
   };
 
@@ -316,12 +316,12 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
     setloading((prev) => ({ ...prev, post: false }));
     setstate({ title: "", Paragraph: [{ content: "" }] });
     setquestion([{ question: "", answer: "" }]);
-    openstate && setopenmodal((prev) => ({ ...prev, [openstate]: false }));
+    if (openstate) setopenmodal((prev) => ({ ...prev, [openstate]: false }));
     router.refresh();
   };
 
   return (
-    <SecondaryModal
+    <Modal
       open={
         (openstate ? openmodal[openstate] : openmodal["addpolicy"]) as boolean
       }
@@ -370,12 +370,16 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
       )}
     >
       <div className="w-full h-fit max-small_phone:max-h-[50vh] overflow-x-hidden max-small_phone:h-full flex flex-col gap-y-5">
-        <Selection
-          data={["Policy", "Question"]}
-          value={type}
-          onChange={(e) => settype(e.target.value as typeof type)}
+        <SelectField
           label="Type"
-          disable={edit}
+          placeholder="Select a type"
+          value={type}
+          options={[
+            { label: "Policy", value: "Policy" },
+            { label: "Question", value: "Question" },
+          ]}
+          onChange={(value) => settype(value as typeof type)}
+          isDisabled={edit}
         />
 
         {type === "Policy" ? (
@@ -402,7 +406,9 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
                   variant="flat"
                   color="primary"
                   size="sm"
-                  startContent={<FontAwesomeIcon icon={faPlus} className="text-xs" />}
+                  startContent={
+                    <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                  }
                 >
                   Add Paragraph
                 </Button>
@@ -443,9 +449,7 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            handleDelete(idx, par.id, "paragraph")
-                          }
+                          onClick={() => handleDelete(idx, par.id, "paragraph")}
                           className="w-7 h-7 flex items-center justify-center rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
                         >
                           <FontAwesomeIcon icon={faTrash} className="text-xs" />
@@ -528,7 +532,9 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
                 type="button"
                 variant="flat"
                 color="primary"
-                startContent={<FontAwesomeIcon icon={faPlus} className="text-xs" />}
+                startContent={
+                  <FontAwesomeIcon icon={faPlus} className="text-xs" />
+                }
               >
                 Add Question
               </Button>
@@ -536,7 +542,7 @@ export const AddPolicyModal = ({ qa, plc, edit, openstate }: Policydata) => {
           </div>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };
 
@@ -591,7 +597,7 @@ export const QuestionCard = ({
           <motion.span
             animate={{ rotate: open ? 180 : 0 }}
             transition={{ duration: 0.2 }}
-            className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 text-gray-500"
+            className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 text-gray-500"
           >
             <FontAwesomeIcon icon={faChevronDown} className="text-xs" />
           </motion.span>

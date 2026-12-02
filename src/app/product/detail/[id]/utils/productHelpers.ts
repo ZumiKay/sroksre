@@ -1,5 +1,6 @@
 import { ProductState, VariantValueObjType } from "@/src/types/product.type";
 import { Productorderdetailtype } from "@/src/types/order.type";
+import { isVariantActive } from "@/src/lib/variantCondition";
 
 /**
  * Calculate additional price from selected options
@@ -44,23 +45,6 @@ export const calculateAdditionalPrice = (
 };
 
 /**
- * Check if an option is available (has stock)
- */
-export const isOptionAvailable = (
-  option: string | VariantValueObjType,
-): boolean => {
-  if (typeof option === "string") return true;
-
-  if (option.qty !== undefined) {
-    const qty =
-      typeof option.qty === "number" ? option.qty : parseInt(option.qty || "0");
-    return qty > 0;
-  }
-
-  return true;
-};
-
-/**
  * Check if all required variants are selected
  */
 export const areRequiredVariantsSelected = (
@@ -75,8 +59,13 @@ export const areRequiredVariantsSelected = (
       .map((i) => i.variant_id),
   );
 
+  // Add-ons whose trigger option isn't selected are not required
   const missingRequired = variants.filter(
-    (v) => v.id && !v.optional && !selectedOptionSet.has(v.id),
+    (v) =>
+      v.id &&
+      !v.optional &&
+      !selectedOptionSet.has(v.id) &&
+      isVariantActive(v, variants, details),
   );
 
   return missingRequired.length === 0;
@@ -136,10 +125,14 @@ export const separateVariantsBySections = (
 /**
  * Sort variants in section by required first, then optional
  */
-export const sortVariantsByRequired = (section: any) => {
+export const sortVariantsByRequired = <
+  T extends { Variants?: Array<{ optional?: boolean }> },
+>(
+  section: T,
+) => {
   return {
     ...section,
-    Variants: [...(section.Variants || [])].sort((a: any, b: any) => {
+    Variants: [...(section.Variants || [])].sort((a, b) => {
       // Required (not optional) comes before optional
       if (!a.optional && b.optional) return -1;
       if (a.optional && !b.optional) return 1;

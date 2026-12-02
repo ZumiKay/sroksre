@@ -1,4 +1,5 @@
-import { handleEmail } from "@/src/app/checkout/action";
+import { siteUrl } from "@/src/lib/siteUrl";
+import { handleEmail } from "@/src/lib/email";
 import { VERIFICATION_CONFIG } from "./emailVerification";
 
 // Verification emails are built and sent on the server only
@@ -64,7 +65,7 @@ export function sendVerificationCodeEmail(
 
 export function sendPasswordResetEmail(to: string, token: string) {
   const html = credentialEmailHtml({
-    link: `${process.env.NEXTAUTH_URL}/account/reset/${token}`,
+    link: siteUrl(`/account/reset/${token}`),
     message: "Use this link to reset your password",
     warn: `This link expires in ${minutes(VERIFICATION_CONFIG.RESET_TTL_MS)} minutes. If you didn't request it, you can ignore this email.`,
   });

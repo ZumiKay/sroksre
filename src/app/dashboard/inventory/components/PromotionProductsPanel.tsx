@@ -4,7 +4,7 @@ import Image from "next/image";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBoxOpen, faImage, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useGlobalStore } from "@/src/context/GlobalContext";
-import { SecondaryModal } from "../../../component/Modals";
+import { Modal } from "../../../component/Modals";
 import { ModalTitle } from "../../../component/Modals/FormSection";
 import { successToast } from "../../../component/Loading";
 import { PromotionProductState } from "@/src/types/productAction.type";
@@ -127,7 +127,7 @@ export const PromotionProductsPanel = ({ onClose }: { onClose: () => void }) => 
   ];
 
   return (
-    <SecondaryModal
+    <Modal
       open
       size="2xl"
       scroll="inside"
@@ -300,6 +300,6 @@ export const PromotionProductsPanel = ({ onClose }: { onClose: () => void }) => 
           </>
         )}
       </div>
-    </SecondaryModal>
+    </Modal>
   );
 };

@@ -8,12 +8,13 @@ import {
   Variantcontainertype,
 } from "./VariantModal";
 import { errorToast, successToast } from "../Loading";
-import { SecondaryModal } from "../Modals";
+import { Modal } from "../Modals";
 import { CirclePicker, ChromePicker } from "react-color";
+import type { ColorResult } from "react-color";
 import { Button, Chip, Input } from "@heroui/react";
 import { HasPartialOverlap } from "@/src/lib/utilities";
 import { ApiRequest, useScreenSize } from "@/src/context/CustomHook";
-import Multiselect from "../MutiSelect";
+import { SelectField } from "../SelectField";
 import { NormalSkeleton } from "../Banner";
 import RenderStockCards, {
   LOW_STOCK_LIMIT,
@@ -457,7 +458,7 @@ export function ManageStockContainer({
     if (product.Stock && product.Variant) {
       const createdstock = groupSelectedValue(
         product.Stock[idx] as unknown as Stocktype,
-        product.Variant as any,
+        product.Variant as Parameters<typeof groupSelectedValue>[1],
       );
 
       setselectedstock(createdstock);
@@ -722,23 +723,45 @@ export function ManageStockContainer({
             {showSelector ? (
               <div className="variantlist flex flex-col gap-y-5 w-full max-h-[50vh] overflow-y-auto p-5 rounded-xl bg-gray-50 border border-gray-200">
                 {product.Variant?.map((item, idx) => {
+                  const isColor = item.option_type === "COLOR";
+                  const options = item.option_value.map((i) =>
+                    typeof i === "string"
+                      ? { label: i, value: i, color: isColor ? i : undefined }
+                      : {
+                          // Text options are stored without a name; show the
+                          // value itself rather than an empty label
+                          label: i.name || i.val,
+                          value: i.val,
+                          color: isColor ? i.val : undefined,
+                        },
+                  );
+                  const picked = selectedstock[item.option_title] ?? [];
                   return (
-                    <Multiselect
-                      key={item.id}
-                      id={idx}
-                      type={item.option_type}
-                      isOptional={item.optional}
-                      value={selectedstock[item.option_title]}
-                      data={item.option_value.map((i) => {
-                        if (typeof i === "string") {
-                          return { label: i, value: i };
-                        } else {
-                          return { label: i.name ?? "", value: i.val };
-                        }
-                      })}
+                    <SelectField
+                      // Variants added before the product is saved have no
+                      // id yet, only a tempId
+                      key={item.id ?? `temp-${item.tempId ?? idx}`}
+                      selectionMode="multiple"
                       label={item.option_title}
-                      onSelect={(val) =>
-                        handleSelectVariant(val, item.option_title)
+                      labelEnd={
+                        item.optional ? (
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            className="bg-blue-50 text-blue-600 border border-blue-200 text-xs font-medium px-2 py-0"
+                          >
+                            Optional
+                          </Chip>
+                        ) : undefined
+                      }
+                      placeholder="Select options"
+                      options={options}
+                      value={options.filter((o) => picked.includes(o.value))}
+                      onChange={(selected) =>
+                        handleSelectVariant(
+                          new Set(selected.map((o) => String(o.value))),
+                          item.option_title,
+                        )
                       }
                     />
                   );
@@ -1035,9 +1058,7 @@ interface ColorSelectModal {
   name: string;
   setcolor: (value: Colortype | string) => void;
   price?: number;
-  qty?: number;
   setprice?: React.Dispatch<React.SetStateAction<number | undefined>>;
-  setqty?: React.Dispatch<React.SetStateAction<number | undefined>>;
 }
 
 export const ColorSelectModal = React.memo(
@@ -1051,9 +1072,7 @@ export const ColorSelectModal = React.memo(
     open,
     setopen,
     price,
-    qty,
     setprice,
-    setqty,
   }: ColorSelectModal) => {
     const [colorpicker, setcolorpicker] = useState(false);
     const { isMobile } = useScreenSize();
@@ -1090,14 +1109,6 @@ export const ColorSelectModal = React.memo(
       [setprice],
     );
 
-    const handleQtyChange = React.useCallback(
-      (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        setqty?.(value ? parseInt(value, 10) : undefined);
-      },
-      [setqty],
-    );
-
     const openColorPickerModal = React.useCallback(() => {
       setcolorpicker(true);
     }, []);
@@ -1107,14 +1118,14 @@ export const ColorSelectModal = React.memo(
     }, []);
 
     const handleCirclePickerChange = React.useCallback(
-      (value: any) => {
-        setcolor({ hex: value.hex, rgb: value.rgb as any });
+      (value: ColorResult) => {
+        setcolor({ hex: value.hex, rgb: value.rgb });
       },
       [setcolor],
     );
 
     const handleChromePickerChange = React.useCallback(
-      (val: any) => {
+      (val: ColorResult) => {
         setcolor({ hex: val.hex, rgb: val.rgb });
       },
       [setcolor],
@@ -1156,8 +1167,6 @@ export const ColorSelectModal = React.memo(
 
     const priceValue = React.useMemo(() => price?.toString() ?? "", [price]);
 
-    const qtyValue = React.useMemo(() => qty?.toString() ?? "", [qty]);
-
     const priceStartContent = React.useMemo(
       () => (
         <div className="pointer-events-none flex items-center">
@@ -1179,7 +1188,7 @@ export const ColorSelectModal = React.memo(
           </span>
         </button>
         {open && (
-          <SecondaryModal
+          <Modal
             open={open}
             size={isMobile ? "full" : "3xl"}
             placement={isMobile ? "top" : "center"}
@@ -1221,16 +1230,6 @@ export const ColorSelectModal = React.memo(
                   value={priceValue}
                   onChange={handlePriceChange}
                   startContent={priceStartContent}
-                />
-                <Input
-                  type="number"
-                  fullWidth
-                  size="lg"
-                  label="Quantity (Optional)"
-                  placeholder="0"
-                  value={qtyValue}
-                  onChange={handleQtyChange}
-                  min="0"
                 />
               </div>
 
@@ -1279,7 +1278,7 @@ export const ColorSelectModal = React.memo(
               </div>
 
               {colorpicker && (
-                <SecondaryModal
+                <Modal
                   onPageChange={setcolorpicker}
                   footer={() => {
                     return (
@@ -1321,10 +1320,10 @@ export const ColorSelectModal = React.memo(
                       onChange={handleHexCodeChange}
                     />
                   </div>
-                </SecondaryModal>
+                </Modal>
               )}
             </form>
-          </SecondaryModal>
+          </Modal>
         )}
       </>
     );

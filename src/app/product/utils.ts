@@ -126,7 +126,7 @@ export const parseSearchParams = (searchParams: ProductParam): ParsedParams => {
     parentCate: pcate?.split(","),
     childCate: ccate?.split(","),
     page: p ?? "1",
-    limit: show ?? "1",
+    limit: show ?? "10",
   };
 };
 

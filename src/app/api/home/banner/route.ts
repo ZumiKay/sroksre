@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   try {
     const url = req.url.toString();
     const param = extractQueryParams(url);
-    const { q, take } = param as paramsType;
+    const { q, take, ty } = param as paramsType;
     const takeInt = parseInt(take ?? "5");
     const banner = await Prisma.banner.findMany({
       where: {
@@ -23,6 +23,11 @@ export async function GET(req: NextRequest) {
               mode: "insensitive",
             }
           : {},
+        // Slideshows and banner sections are 16:9, so only offer 16:9
+        // ("normal") banners
+        ...(ty === "slide" || ty === "banner" ? { size: "normal" } : {}),
+        // Category sections only show banners that link to a category
+        ...(ty === "category" ? { type: "category" } : {}),
       },
       take: takeInt,
       select: {
@@ -50,7 +55,7 @@ export async function GET(req: NextRequest) {
       },
       { status: 200 },
     );
-  } catch (error) {
+  } catch {
     return Response.json(
       { success: false, message: "Error Occured" },
       { status: 500 },

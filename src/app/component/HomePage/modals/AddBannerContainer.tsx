@@ -2,37 +2,38 @@
 
 import { ChangeEvent, memo, useCallback, useEffect, useState } from "react";
 import React from "react";
+import Image from "next/image";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faCheck,
+  faChevronDown,
+  faCircleInfo,
+  faFilter,
+  faMagnifyingGlass,
+  faPlus,
+} from "@fortawesome/free-solid-svg-icons";
+import { Spinner } from "@heroui/react";
 import { ApiRequest } from "@/src/context/CustomHook";
 import {
   BannersType,
   Containertype,
 } from "../../../severactions/containeraction";
 import { SelectType } from "@/src/types/productAction.type";
-import { CloseVector } from "../../Asset";
-import PrimaryButton, { Selection } from "../../Button";
-import { TextInput } from "../../FormComponent";
-import { BannerSkeleton } from "../Component";
-import { Button } from "@heroui/react";
-import { Bannercard } from "./Bannercard";
+import { SelectField } from "../../SelectField";
 
-const AddProductType = [
-  { label: "All", value: "all" },
-  { label: "Filter", value: "filter" },
-];
+const PAGE_SIZE = 12;
 
-const BannerGridSkeleton = memo(function BannerGridSkeleton({
-  count,
-}: {
-  count: number;
-}) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, idx) => (
-        <BannerSkeleton key={`skeleton-${idx}`} />
-      ))}
-    </>
-  );
-});
+interface Filter {
+  q: string;
+  limit: number;
+  parentcate?: string;
+  subcate?: string;
+}
+
+const INITIAL_FILTER: Filter = { q: "", limit: PAGE_SIZE };
+
+const GRID_CLASS =
+  "w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4";
 
 export const AddBannerContainer = memo(function AddBannerContainer({
   setdata,
@@ -46,19 +47,19 @@ export const AddBannerContainer = memo(function AddBannerContainer({
   const [loading, setloading] = useState(false);
   const [islimit, setlimit] = useState(true);
   const [banners, setbanners] = useState<BannersType[]>([]);
-  const [isFilter, setisFilter] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
   const [cate, setcate] = useState<{
     parent: Array<SelectType>;
     sub?: Array<SelectType>;
   }>({ parent: [] });
+  const [filter, setfilter] = useState<Filter>(INITIAL_FILTER);
 
-  const [filter, setfilter] = useState({
-    q: "",
-    ty: AddProductType[0].value,
-    limit: 3,
-    parentcate: undefined,
-    subcate: undefined,
-  });
+  const isProduct = data.type === "scrollable";
+  const itemType = isProduct ? "products" : "banners";
+  const hasFilters = !!(filter.q || filter.parentcate || filter.subcate);
+  const selectedCount = data.items.length;
+
+  // ---------- data ----------
 
   useEffect(() => {
     let isMounted = true;
@@ -66,18 +67,15 @@ export const AddBannerContainer = memo(function AddBannerContainer({
     const fetchdata = async () => {
       setloading(true);
       try {
-        const url =
-          data.type === "category" ||
-          data.type === "slide" ||
-          data.type === "banner"
-            ? `/api/home/banner?take=${filter.limit}${
-                filter.q ? `&q=${filter.q}` : ""
-              }&ty=${data.type}`
-            : `/api/home/product?limit=${filter.limit}${
-                filter.q ? `&q=${filter.q}` : ""
-              }${filter.parentcate ? `&pid=${filter.parentcate}` : ""}${
-                filter.subcate ? `&cid=${filter.subcate}` : ""
-              }${data.id ? `&conId=${data.id}` : ""}`;
+        const url = !isProduct
+          ? `/api/home/banner?take=${filter.limit}${
+              filter.q ? `&q=${filter.q}` : ""
+            }&ty=${data.type}`
+          : `/api/home/product?limit=${filter.limit}${
+              filter.q ? `&q=${filter.q}` : ""
+            }${filter.parentcate ? `&pid=${filter.parentcate}` : ""}${
+              filter.subcate ? `&cid=${filter.subcate}` : ""
+            }${data.id ? `&conId=${data.id}` : ""}`;
 
         const request = await ApiRequest(url, undefined, "GET");
 
@@ -92,12 +90,7 @@ export const AddBannerContainer = memo(function AddBannerContainer({
       }
     };
 
-    const timeoutId = setTimeout(
-      () => {
-        fetchdata();
-      },
-      filter.q ? 300 : 0,
-    );
+    const timeoutId = setTimeout(fetchdata, filter.q ? 300 : 0);
 
     return () => {
       isMounted = false;
@@ -110,406 +103,383 @@ export const AddBannerContainer = memo(function AddBannerContainer({
     filter.limit,
     data.type,
     data.id,
+    isProduct,
   ]);
 
+  // Category options load the first time the filters open
   useEffect(() => {
+    if (!showFilters || cate.parent.length > 0) return;
     let isMounted = true;
-
-    if (isFilter && cate.parent.length === 0) {
-      const getCategories = async () => {
-        setloading(true);
-        try {
-          const parentcategories = await ApiRequest(
-            "/api/categories/select?ty=parent",
-            undefined,
-            "GET",
-          );
-          if (parentcategories.success && isMounted) {
-            setcate((prev) => ({ ...prev, parent: parentcategories.data }));
-          }
-        } catch (error) {
-          console.log("Failed to fetch categories:", error);
-        } finally {
-          if (isMounted) setloading(false);
+    ApiRequest("/api/categories/select?ty=parent", undefined, "GET")
+      .then((res) => {
+        if (res.success && isMounted) {
+          setcate((prev) => ({ ...prev, parent: res.data }));
         }
-      };
-      getCategories();
-    }
-
+      })
+      .catch((error) => console.log("Failed to fetch categories:", error));
     return () => {
       isMounted = false;
     };
-  }, [isFilter, cate.parent.length]);
+  }, [showFilters, cate.parent.length]);
 
-  const handleLoadMore = useCallback(() => {
-    setfilter((prev) => ({ ...prev, limit: prev.limit + 3 }));
-  }, []);
+  // ---------- handlers ----------
 
-  const handleClick = useCallback(
-    (id: number) => {
-      const banner = banners.find((b) => b.id === id);
-      if (!banner) return;
-
+  const handleToggle = useCallback(
+    (banner: BannersType) => {
       setdata((prev) => {
-        const baseItems = singleselect ? [] : [...prev.items];
-        const itemIndex = baseItems.findIndex((i) => i.item?.id === id);
-
-        const newItems =
-          itemIndex !== -1
-            ? baseItems.filter((_, i) => i !== itemIndex)
-            : [
-                ...baseItems,
-                {
-                  item: {
-                    id: banner.id,
-                    name: banner.name,
-                    type: banner.type,
-                    image: banner.image,
-                  },
-                },
-              ];
-
-        return { ...prev, items: newItems };
+        const isSelected = prev.items.some((i) => i.item?.id === banner.id);
+        if (isSelected) {
+          return {
+            ...prev,
+            items: prev.items.filter((i) => i.item?.id !== banner.id),
+          };
+        }
+        const item = {
+          item: {
+            id: banner.id,
+            name: banner.name,
+            type: banner.type,
+            image: banner.image,
+          },
+        };
+        return {
+          ...prev,
+          items: singleselect ? [item] : [...prev.items, item],
+        };
       });
     },
-    [banners, singleselect, setdata],
+    [singleselect, setdata],
   );
 
-  const handleSelect = useCallback(
-    async (event: ChangeEvent<HTMLSelectElement>) => {
-      const { name, value } = event.target;
+  const handleParentChange = useCallback(async (value: string) => {
+    setfilter((prev) => ({
+      ...prev,
+      limit: PAGE_SIZE,
+      parentcate: value || undefined,
+      subcate: undefined,
+    }));
+    setcate((prev) => ({ ...prev, sub: undefined }));
+    if (!value) return;
+    try {
+      const res = await ApiRequest(
+        `/api/categories/select?ty=child&pid=${value}`,
+        undefined,
+        "GET",
+      );
+      if (res.success) setcate((prev) => ({ ...prev, sub: res.data }));
+    } catch (error) {
+      console.log("Failed to fetch subcategories:", error);
+    }
+  }, []);
 
-      if (name === "parentcate") {
-        setfilter(
-          (prev) => ({ ...prev, parentcate: value, subcate: "" }) as any,
-        );
-
-        if (value) {
-          setloading(true);
-          try {
-            const childcategories = await ApiRequest(
-              `/api/categories/select?ty=child&pid=${value}`,
-              undefined,
-              "GET",
-            );
-            if (childcategories.success) {
-              setcate((prev) => ({ ...prev, sub: childcategories.data }));
-            }
-          } catch (error) {
-            console.log("Failed to fetch subcategories:", error);
-          } finally {
-            setloading(false);
-          }
-        } else {
-          setcate((prev) => ({ ...prev, sub: undefined }));
-        }
-      } else {
-        setfilter((prev) => ({ ...prev, [name]: value }));
-      }
-    },
-    [],
-  );
-
-  const handleClear = useCallback(
-    (type: "select" | "filter") => {
-      if (type === "select") {
-        setdata((prev) => ({ ...prev, items: [] }));
-      } else {
-        setfilter({
-          q: "",
-          ty: AddProductType[0].value,
-          limit: 3,
-          parentcate: undefined,
-          subcate: undefined,
-        });
-      }
-    },
-    [setdata],
-  );
+  const handleSubChange = useCallback((value: string) => {
+    setfilter((prev) => ({
+      ...prev,
+      limit: PAGE_SIZE,
+      subcate: value || undefined,
+    }));
+  }, []);
 
   const handleSearchChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    setfilter((prev) => ({ ...prev, q: e.target.value }));
+    setfilter((prev) => ({ ...prev, q: e.target.value, limit: PAGE_SIZE }));
   }, []);
 
-  const toggleFilter = useCallback(() => {
-    setisFilter((prev) => !prev);
+  const clearFilters = useCallback(() => {
+    setfilter(INITIAL_FILTER);
+    setcate((prev) => ({ ...prev, sub: undefined }));
   }, []);
 
-  const itemType = data.type === "scrollable" ? "products" : "banners";
+  const clearSelection = useCallback(() => {
+    setdata((prev) => ({ ...prev, items: [] }));
+  }, [setdata]);
+
+  const handleLoadMore = useCallback(() => {
+    setfilter((prev) => ({ ...prev, limit: prev.limit + PAGE_SIZE }));
+  }, []);
+
+  // ---------- render ----------
+
+  // Skeletons only on the first load; later loads keep the current grid
+  const isFirstLoad = loading && banners.length === 0;
 
   return (
-    <div className="addbannerContainer w-full h-fit flex flex-col items-center justify-center gap-y-6 relative">
-      {/* Action / Filter Bar */}
-      {!isFilter ? (
-        <div className="w-full p-4 bg-linear-to-r from-gray-700 via-gray-600 to-gray-700 rounded-xl flex flex-row gap-x-3 items-center flex-wrap gap-y-3 shadow-lg border border-gray-600">
-          <PrimaryButton
-            type="button"
-            text="Filter Options"
-            color="#3B82F6"
-            hoverColor="#2563EB"
-            radius="12px"
-            height="44px"
-            onClick={toggleFilter}
-            width="150px"
-            Icon={
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                />
-              </svg>
-            }
-          />
-          {(filter.parentcate || filter.subcate || filter.q) && (
-            <PrimaryButton
-              type="button"
-              text="Clear Filters"
-              color="#F59E0B"
-              hoverColor="#D97706"
-              radius="12px"
-              height="44px"
-              onClick={() => handleClear("filter")}
-              width="140px"
+    <div className="addbannerContainer w-full flex flex-col gap-4 pb-4">
+      {/* Toolbar: stays visible while the list scrolls */}
+      <div className="sticky top-0 z-10 -mx-4 px-4 pt-1 pb-3 bg-gray-800/95 backdrop-blur-sm border-b border-gray-700 flex flex-col gap-3">
+        <div className="flex flex-row flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-48">
+            <FontAwesomeIcon
+              icon={faMagnifyingGlass}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none"
             />
-          )}
-          {data.items.length !== 0 && (
-            <PrimaryButton
-              text="Clear Selection"
-              radius="12px"
-              type="button"
-              status={loading ? "loading" : "authenticated"}
-              height="44px"
-              width="160px"
-              onClick={() => handleClear("select")}
-              color="#EF4444"
-              hoverColor="#DC2626"
-            />
-          )}
-          {data.items.length > 0 && (
-            <div className="ml-auto bg-linear-to-r from-blue-500 to-blue-600 text-white px-5 py-2.5 rounded-full font-bold shadow-lg flex items-center gap-2">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path
-                  fillRule="evenodd"
-                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              {data.items.length} selected
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="filtercontainer w-full h-fit p-6 border-2 rounded-2xl border-blue-400 bg-linear-to-br from-gray-700 via-gray-800 to-gray-900 flex flex-col justify-center gap-y-5 relative shadow-2xl">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-blue-500/20 rounded-full flex items-center justify-center">
-                <svg
-                  className="w-6 h-6 text-blue-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                  />
-                </svg>
-              </div>
-              <h4 className="text-lg font-bold text-white">Filter Options</h4>
-            </div>
-            <button
-              onClick={toggleFilter}
-              className="w-9 h-9 flex items-center justify-center cursor-pointer hover:scale-110 active:scale-95 transition-all duration-200 bg-red-500 hover:bg-red-600 rounded-full shadow-lg"
-            >
-              <CloseVector width="20px" height="20px" />
-            </button>
-          </div>
-
-          <div className="w-full h-fit flex flex-col gap-y-3">
-            <label className="text-sm font-semibold text-gray-200 flex items-center gap-2">
-              <svg
-                className="w-4 h-4 text-blue-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
-              Search {itemType}
-            </label>
-            <TextInput
-              style={{ height: "48px", color: "black" }}
-              type="text"
-              placeholder={`Search ${itemType} by name...`}
+            <input
+              type="search"
               value={filter.q}
               onChange={handleSearchChange}
+              placeholder={`Search ${itemType} by name`}
+              aria-label={`Search ${itemType}`}
+              className="w-full h-10 pl-9 pr-3 rounded-lg bg-gray-900/60 border border-gray-600 text-sm text-white placeholder:text-gray-400 outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30"
             />
           </div>
 
-          {data.type === "scrollable" && (
-            <div className="w-full h-fit flex flex-row items-center gap-x-5 max-small_phone:flex-col max-small_phone:gap-y-5">
-              <div className="w-full h-fit flex flex-col gap-y-3">
-                <label className="text-sm font-semibold text-gray-200 flex items-center gap-2">
-                  <svg
-                    className="w-4 h-4 text-purple-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                    />
-                  </svg>
-                  Parent Category
-                </label>
-                <Selection
-                  name="parentcate"
-                  defaultValue={""}
-                  value={filter.parentcate}
-                  data={cate.parent}
-                  style={{ height: "48px", color: "black" }}
-                  default="None"
-                  onChange={handleSelect}
-                />
-              </div>
-              {cate.sub && (
-                <div className="w-full h-fit flex flex-col gap-y-3">
-                  <label className="text-sm font-semibold text-gray-200 flex items-center gap-2">
-                    <svg
-                      className="w-4 h-4 text-pink-400"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                      />
-                    </svg>
-                    Sub Category
-                  </label>
-                  <Selection
-                    style={{ height: "48px", color: "black" }}
-                    name="subcate"
-                    default="None"
-                    defaultValue={""}
-                    data={cate.sub}
-                    value={filter.subcate}
-                    onChange={handleSelect}
-                  />
-                </div>
+          {isProduct && (
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              className={`h-10 px-3 rounded-lg border text-sm font-medium flex items-center gap-2 transition-colors ${
+                showFilters || filter.parentcate
+                  ? "bg-blue-500/15 border-blue-400 text-blue-200"
+                  : "bg-gray-900/60 border-gray-600 text-gray-200 hover:border-gray-400"
+              }`}
+            >
+              <FontAwesomeIcon icon={faFilter} className="text-xs" />
+              Category
+              <FontAwesomeIcon
+                icon={faChevronDown}
+                className={`text-[10px] transition-transform ${showFilters ? "rotate-180" : ""}`}
+              />
+            </button>
+          )}
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="h-10 px-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-gray-700 transition-colors"
+            >
+              Clear filters
+            </button>
+          )}
+
+          <div className="ml-auto flex items-center gap-2">
+            <span
+              className={`h-8 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 ${
+                selectedCount > 0
+                  ? "bg-blue-500 text-white"
+                  : "bg-gray-700 text-gray-300"
+              }`}
+            >
+              {selectedCount > 0 && (
+                <FontAwesomeIcon icon={faCheck} className="text-[10px]" />
               )}
+              {singleselect && selectedCount === 0
+                ? "Pick one"
+                : `${selectedCount} selected`}
+            </span>
+            {selectedCount > 0 && (
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="h-8 px-2.5 rounded-full text-xs font-semibold text-red-300 hover:text-white hover:bg-red-500/80 transition-colors"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {isProduct && showFilters && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <SelectField
+              ariaLabel="Parent category"
+              placeholder="Any category"
+              size="md"
+              allowNone
+              noneLabel="Any category"
+              value={filter.parentcate ?? ""}
+              options={cate.parent}
+              isLoading={cate.parent.length === 0}
+              onChange={handleParentChange}
+            />
+            <SelectField
+              ariaLabel="Sub category"
+              placeholder={
+                filter.parentcate
+                  ? "Any sub category"
+                  : "Choose a category first"
+              }
+              size="md"
+              allowNone
+              noneLabel="Any sub category"
+              value={filter.subcate ?? ""}
+              options={cate.sub ?? []}
+              isDisabled={!filter.parentcate}
+              onChange={handleSubChange}
+            />
+          </div>
+        )}
+
+        {(data.type === "slide" ||
+          data.type === "banner" ||
+          data.type === "category") && (
+          <p className="text-xs text-gray-400 flex items-center gap-1.5">
+            <FontAwesomeIcon icon={faCircleInfo} className="text-gray-500" />
+            {data.type === "category" ? (
+              <span>
+                Only banners that link to a{" "}
+                <strong className="text-gray-200">category</strong> are listed.
+                Small and Normal sizes both fit.
+              </span>
+            ) : (
+              <span>
+                {data.type === "slide" ? "Slideshows" : "Banner sections"} are
+                16:9, so only <strong className="text-gray-200">Normal</strong>{" "}
+                size banners are listed.
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+
+      {/* Results */}
+      {isFirstLoad ? (
+        <div className={GRID_CLASS} aria-busy>
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div key={idx} className="flex flex-col gap-2 animate-pulse">
+              <div
+                className={`w-full rounded-xl bg-gray-700/70 ${
+                  isProduct ? "aspect-square" : "aspect-video"
+                }`}
+              />
+              <div className="h-3 w-2/3 rounded-sm bg-gray-700/70" />
             </div>
+          ))}
+        </div>
+      ) : banners.length > 0 ? (
+        <div className={GRID_CLASS}>
+          {banners.map((banner) => (
+            <PickerTile
+              key={banner.id}
+              banner={banner}
+              isProduct={isProduct}
+              order={data.items.findIndex((i) => i.item?.id === banner.id) + 1}
+              showOrder={!singleselect}
+              onToggle={handleToggle}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="w-full py-14 flex flex-col items-center justify-center gap-3 text-center rounded-xl border border-dashed border-gray-600">
+          <span className="w-12 h-12 rounded-full bg-gray-700 text-gray-400 flex items-center justify-center">
+            <FontAwesomeIcon icon={faMagnifyingGlass} />
+          </span>
+          <p className="text-sm font-semibold text-gray-200">
+            No {itemType} found
+          </p>
+          <p className="text-xs text-gray-400 max-w-xs">
+            {hasFilters
+              ? "Try a different search or clear the filters."
+              : `There are no ${itemType} to add yet.`}
+          </p>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-1 h-9 px-4 rounded-lg text-sm font-semibold bg-gray-700 text-white hover:bg-gray-600 transition-colors"
+            >
+              Clear filters
+            </button>
           )}
         </div>
       )}
 
-      {/* Results Grid */}
-      <div
-        className={`addbannerscroll__container w-full h-fit ${
-          isFilter
-            ? data.type !== "scrollable"
-              ? "max-h-[60vh]"
-              : "max-h-[48vh]"
-            : data.type !== "scrollable"
-              ? "max-h-[68vh]"
-              : "max-h-[65vh]"
-        } overflow-y-auto overflow-x-hidden grid grid-cols-2 max-smallest_tablet:grid-cols-1 gap-x-6 gap-y-8 place-items-center z-0 p-4 bg-linear-to-b from-gray-800/30 to-transparent rounded-xl scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-800`}
-      >
-        {loading ? (
-          <BannerGridSkeleton
-            count={banners.length === 0 ? 4 : banners.length}
-          />
-        ) : banners.length > 0 ? (
-          banners.map((banner) => (
-            <Bannercard
-              onClick={handleClick}
-              idx={data.items.findIndex((i) => i.item?.id === banner.id) + 1}
-              id={banner.id ?? 0}
-              image={banner.image.url}
-              key={banner.id}
-              isAdd={true}
-              isAdded={data.items.some((item) => item.item?.id === banner.id)}
-              typesize={banner.type ?? "small"}
-              name={banner.name}
-            />
-          ))
-        ) : (
-          <div className="col-span-2 w-full py-16 flex flex-col items-center justify-center gap-4">
-            <div className="w-20 h-20 bg-gray-700 rounded-full flex items-center justify-center">
-              <svg
-                className="w-10 h-10 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-            </div>
-            <div className="text-center">
-              <h3 className="text-lg font-semibold text-gray-300 mb-2">
-                No {itemType} found
-              </h3>
-              <p className="text-sm text-gray-400 max-w-md">
-                {filter.q || filter.parentcate || filter.subcate
-                  ? "Try adjusting your filters or search query"
-                  : `No ${itemType} available at the moment`}
-              </p>
-            </div>
-          </div>
-        )}
-        {!loading && !islimit && banners.length > 0 && (
-          <div className="col-span-2 w-full flex justify-center pt-4">
-            <Button
-              type="button"
-              isLoading={loading}
-              onClick={handleLoadMore}
-              color="primary"
-              variant="solid"
-              className="text-white font-bold px-8 py-6 text-base rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-            >
-              <svg
-                className="w-5 h-5 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-              Load More {itemType}
-            </Button>
-          </div>
-        )}
-      </div>
+      {!islimit && banners.length > 0 && (
+        <button
+          type="button"
+          onClick={handleLoadMore}
+          disabled={loading}
+          className="w-full h-10 rounded-lg border border-gray-600 text-sm font-semibold text-gray-200 hover:bg-gray-700 hover:border-gray-500 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+        >
+          {loading && <Spinner size="sm" color="white" />}
+          {loading ? "Loading..." : `Show more ${itemType}`}
+        </button>
+      )}
     </div>
+  );
+});
+
+/** One selectable banner or product in the picker grid */
+const PickerTile = memo(function PickerTile({
+  banner,
+  isProduct,
+  order,
+  showOrder,
+  onToggle,
+}: {
+  banner: BannersType;
+  isProduct: boolean;
+  /** 1-based position in the selection, 0 when not selected */
+  order: number;
+  showOrder: boolean;
+  onToggle: (banner: BannersType) => void;
+}) {
+  const selected = order > 0;
+  const aspect = isProduct
+    ? "aspect-square"
+    : banner.type === "small"
+      ? "aspect-4/3"
+      : "aspect-video";
+
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(banner)}
+      aria-pressed={selected}
+      aria-label={`${selected ? "Remove" : "Add"} ${banner.name || "item"}`}
+      className="group w-full flex flex-col gap-2 text-left outline-none"
+    >
+      <div
+        className={`relative w-full ${aspect} rounded-xl overflow-hidden transition-shadow duration-200 ${
+          isProduct ? "bg-white" : "bg-gray-900"
+        } ${
+          selected
+            ? "ring-2 ring-blue-400 ring-offset-2 ring-offset-gray-800"
+            : "ring-1 ring-gray-700 group-hover:ring-gray-400 group-focus-visible:ring-2 group-focus-visible:ring-blue-400"
+        }`}
+      >
+        {banner.image?.url && (
+          <Image
+            src={banner.image.url}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw"
+            className={`transition-transform duration-300 group-hover:scale-[1.03] ${
+              isProduct ? "object-contain p-2" : "object-cover"
+            }`}
+          />
+        )}
+
+        <div
+          className={`absolute inset-0 transition-colors ${
+            selected
+              ? "bg-blue-500/15"
+              : "bg-transparent group-hover:bg-black/10"
+          }`}
+        />
+
+        {/* Selection order (multi) or check (single); "+" on hover */}
+        <span
+          className={`absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shadow-md transition-all ${
+            selected
+              ? "bg-blue-500 text-white"
+              : "bg-black/50 text-white border border-white/60 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+          }`}
+        >
+          {selected && showOrder ? (
+            order
+          ) : (
+            <FontAwesomeIcon icon={selected ? faCheck : faPlus} />
+          )}
+        </span>
+      </div>
+      <p
+        className={`text-xs sm:text-sm font-medium line-clamp-1 transition-colors ${
+          selected ? "text-blue-200" : "text-gray-200 group-hover:text-white"
+        }`}
+      >
+        {banner.name || "Untitled"}
+      </p>
+    </button>
   );
 });

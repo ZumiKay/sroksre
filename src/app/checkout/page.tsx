@@ -29,8 +29,8 @@ import Link from "next/link";
 import { Metadata } from "next";
 import { getCheckoutdata, getVariantPriceBreakDown } from "./fetchaction";
 import { Varianttype } from "@/src/types/product.type";
-import { Chip } from "./ClientChip";
 import { getVariantDetail } from "./helper";
+import { orderPagePath, siteUrl } from "@/src/lib/siteUrl";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -120,9 +120,6 @@ export default async function Checkoutpage({
   );
 }
 
-export const calculatePrice = async (price: number, percent: number) =>
-  price - (price * percent) / 100;
-
 const OrderSummary = async ({ orderId }: { orderId: string }) => {
   const orderData = await getCheckoutdata(orderId);
 
@@ -135,7 +132,9 @@ const OrderSummary = async ({ orderId }: { orderId: string }) => {
       <input type="hidden" name="summary" value={"summary"} />
       <div className="flex items-center gap-3 mb-6 sm:mb-8">
         <div className="w-1 h-8 bg-linear-to-b from-blue-600 to-blue-400 rounded-full"></div>
-        <h3 className="text-2xl sm:text-3xl font-bold text-gray-800">Order Summary</h3>
+        <h3 className="text-2xl sm:text-3xl font-bold text-gray-800">
+          Order Summary
+        </h3>
       </div>
 
       <div className="productlist w-full h-full flex flex-col gap-y-6">
@@ -143,7 +142,7 @@ const OrderSummary = async ({ orderId }: { orderId: string }) => {
           const price = order.price;
           const total =
             order.quantity *
-            (price.discount?.newprice ?? (price.price + (price.extra ?? 0)));
+            (price.discount?.newprice ?? price.price + (price.extra ?? 0));
           if (!order.product) return null;
 
           return (
@@ -376,21 +375,18 @@ async function Totalprice({ orderID }: { orderID: string }) {
                         {typeof option.name === "string" ? (
                           option.name
                         ) : (
-                          <Chip
-                            color="default"
-                            variant="bordered"
-                            size="lg"
-                            startContent={
+                          // Plain server-rendered markup: passing JSX into a
+                          // client Chip's startContent broke hydration
+                          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-gray-300 text-gray-700">
+                            {option.isColor && (
                               <span
-                                className={`w-4.5 h-4.5 rounded-full`}
-                                style={{
-                                  backgroundColor: option.name.val,
-                                }}
-                              ></span>
-                            }
-                          >
+                                aria-hidden
+                                className="w-4 h-4 rounded-full border border-gray-200"
+                                style={{ backgroundColor: option.name.val }}
+                              />
+                            )}
                             {option.name?.name || option.name?.val}
-                          </Chip>
+                          </span>
                         )}
                       </span>
                       <span className="text-gray-600">
@@ -430,7 +426,7 @@ const SuccessPage = async ({ orderid }: { orderid: string }) => {
         <div className="hidden md:block flex-1 h-1 bg-linear-to-r from-transparent to-green-500 rounded-full"></div>
         <div className="content px-5 sm:px-8 py-4 sm:py-6 bg-linear-to-r from-green-500 to-emerald-500 text-white rounded-2xl shadow-lg transform hover:scale-105 transition-transform duration-300 text-center">
           <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-center">
-            Thank you for your purchase! 🎉
+            Thank you for your purchase!
           </h2>
         </div>
         <div className="hidden md:block flex-1 h-1 bg-linear-to-l from-transparent to-green-500 rounded-full"></div>
@@ -486,7 +482,7 @@ const SuccessPage = async ({ orderid }: { orderid: string }) => {
         <div className="max-w-md mx-auto w-full">
           <Navigatebutton
             title="View Order Details"
-            to={`${process.env.NEXT_PUBLIC_BASE_URL}/dashboard/order?&q=${orderid}`}
+            to={siteUrl(orderPagePath(orderid))}
           />
         </div>
       </div>

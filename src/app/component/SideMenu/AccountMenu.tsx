@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useEffectEvent,
 } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
@@ -14,8 +15,8 @@ import { useGlobalStore } from "@/src/context/GlobalContext";
 import {
   ApiRequest,
   Delayloading,
+  isTouchOrPhoneWidth,
   useClickOutside,
-  useScreenSize,
 } from "@/src/context/CustomHook";
 import { errorToast, successToast } from "../Loading";
 import { Homeitemtype } from "../../severactions/containeraction";
@@ -27,6 +28,7 @@ import {
   CloseVector,
   EditIcon,
   InventoryIcon,
+  NotificationIcon,
   OrderIcon,
   PencilEditIcon,
   ProfileIcon,
@@ -37,6 +39,10 @@ import useCheckSession from "@/src/hooks/useCheckSession";
 
 interface AccountMenuProps {
   setProfile: (value: SetStateAction<boolean>) => void;
+  /** Unread count, shown on the Notifications item */
+  notificationCount?: number;
+  /** When set, the menu shows a Notifications item */
+  onOpenNotifications?: () => void;
 }
 const AccountMenuItems = [
   {
@@ -76,7 +82,11 @@ const AccountMenuItems = [
   },
 ];
 
-export default function AccountMenu({ setProfile }: AccountMenuProps) {
+export default function AccountMenu({
+  setProfile,
+  notificationCount = 0,
+  onOpenNotifications,
+}: AccountMenuProps) {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const { handleCheckSession } = useCheckSession();
@@ -92,7 +102,6 @@ export default function AccountMenu({ setProfile }: AccountMenuProps) {
   const [selected, setselected] = useState<number[] | undefined>([]);
   const router = useRouter();
   const ref = useClickOutside(() => setProfile(false));
-  const { isMobile } = useScreenSize();
 
   //Verify User Session
   const verifyUserSession = useCallback(async () => {
@@ -111,25 +120,30 @@ export default function AccountMenu({ setProfile }: AccountMenuProps) {
     } finally {
       setloading(false);
     }
-  }, []);
+  }, [handleCheckSession]);
 
-  useEffect(() => {
+  // Only the login status re-runs this; the latest session is read when it does
+  const verifyOnOpen = useEffectEvent(() => {
     if (memorizedStatus === "authenticated" && session) {
       verifyUserSession();
     }
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a request; the loading flag is set as it begins
+    verifyOnOpen();
 
     document.body.style.overflowY = "hidden";
     return () => {
       document.body.style.overflowY = "auto";
     };
-  }, [memorizedStatus, verifyUserSession]);
+  }, [memorizedStatus]);
 
   const handleSignOut = useCallback(async () => {
     setloading(true);
     await signOut();
     router.replace("/account");
     setloading(false);
-  }, []);
+  }, [router]);
 
   const handleEdit = useCallback(async () => {
     if (!isEdit) {
@@ -221,9 +235,10 @@ export default function AccountMenu({ setProfile }: AccountMenuProps) {
     (link: string) => {
       router.push(link);
       router.refresh();
-      isMobile && setProfile(false);
+      // On touch screens the menu covers the page, so close it on navigate
+      if (isTouchOrPhoneWidth()) setProfile(false);
     },
-    [router, isMobile, setProfile],
+    [router, setProfile],
   );
 
   return (
@@ -241,115 +256,135 @@ export default function AccountMenu({ setProfile }: AccountMenuProps) {
         onMouseEnter={() => setProfile(true)}
         className="fixed right-0 top-0 w-full sm:max-w-md h-full z-99 bg-white shadow-2xl flex flex-col items-center border-l border-gray-200 overflow-y-auto"
       >
-      {status === "loading" ? (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-y-6 px-6">
-          <div className="w-20 h-20 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin"></div>
-          <p className="text-gray-500 text-sm">Loading account...</p>
-        </div>
-      ) : openmodal?.editHome ? (
-        <div className="w-[90%] h-full flex flex-col items-center gap-y-10 pt-8">
-          <h3
-            onClick={() =>
-              setopenmodal((prev) => ({ ...prev, editHome: false }))
-            }
-            className="w-full h-fit text-left text-lg font-semibold cursor-pointer transition-colors duration-200 hover:text-blue-600 active:text-blue-700 pl-2 flex items-center gap-x-2"
-          >
-            {`< Back`}
-          </h3>
-          <Homeeditmenu
-            isEdit={isEdit}
-            onEdit={handleOnEdit}
-            items={Homeitems}
-            setItems={sethomeitems}
-          />
-          <div className="w-full h-10 flex flex-row gap-x-5 justify-start">
-            <PrimaryButton
-              type="button"
-              text={isEdit ? "Delete" : "Add New"}
-              color={isEdit ? "lightcoral" : "white"}
-              height="50px"
-              width="100%"
-              hoverColor="lightgray"
-              textcolor={isEdit ? "white" : "black"}
-              status={loading ? "loading" : "authenticated"}
-              disable={isEdit && selected?.length === 0}
-              radius="10px"
-              border="1px solid lightgray"
+        {status === "loading" ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-y-6 px-6">
+            <div className="w-20 h-20 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin"></div>
+            <p className="text-gray-500 text-sm">Loading account...</p>
+          </div>
+        ) : openmodal?.editHome ? (
+          <div className="w-[90%] h-full flex flex-col items-center gap-y-10 pt-8">
+            <h3
               onClick={() =>
-                isEdit
-                  ? handleDelete()
-                  : setopenmodal((prev) => ({ ...prev, homecontainer: true }))
+                setopenmodal((prev) => ({ ...prev, editHome: false }))
               }
-              Icon={isEdit ? <Bin_Icon /> : <Addicon />}
+              className="w-full h-fit text-left text-lg font-semibold cursor-pointer transition-colors duration-200 hover:text-blue-600 active:text-blue-700 pl-2 flex items-center gap-x-2"
+            >
+              {`< Back`}
+            </h3>
+            <Homeeditmenu
+              isEdit={isEdit}
+              onEdit={handleOnEdit}
+              items={Homeitems}
+              setItems={sethomeitems}
             />
-
-            <PrimaryButton
-              type="button"
-              onClick={() => handleEdit()}
-              text={isEdit ? "Done" : "Edit"}
-              radius="10px"
-              height="50px"
-              hoverColor="lightgray"
-              width="100%"
-              border="1px solid lightgray"
-              color="white"
-              textcolor="black"
-              Icon={
-                <div className="w-7.5 h-7.5 bg-white rounded-full">
-                  <PencilEditIcon />
-                </div>
-              }
-            />
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="w-full flex flex-col items-center pt-8 pb-6 border-b border-gray-100">
-            <h2 className="text-xl font-bold text-gray-800">
-              {usersession?.user.email || "User"}
-            </h2>
-            <p className="text-sm text-gray-500 capitalize">
-              {usersession?.role || "Member"}
-            </p>
-          </div>
-          <ul className="menu_container flex flex-col items-center w-full gap-y-3 mt-8 mb-8 px-6">
-            {filteredMenuItems.map((item) => (
-              <MenuItem
-                key={item.name}
-                item={item}
-                onEditHomeClick={handleEditHomeClick}
-                onNavigate={handleNavigate}
+            <div className="w-full h-10 flex flex-row gap-x-5 justify-start">
+              <PrimaryButton
+                type="button"
+                text={isEdit ? "Delete" : "Add New"}
+                color={isEdit ? "lightcoral" : "white"}
+                height="50px"
+                width="100%"
+                hoverColor="lightgray"
+                textcolor={isEdit ? "white" : "black"}
+                status={loading ? "loading" : "authenticated"}
+                disable={isEdit && selected?.length === 0}
+                radius="10px"
+                border="1px solid lightgray"
+                onClick={() =>
+                  isEdit
+                    ? handleDelete()
+                    : setopenmodal((prev) => ({ ...prev, homecontainer: true }))
+                }
+                Icon={isEdit ? <Bin_Icon /> : <Addicon />}
               />
-            ))}
-          </ul>
-          <div className="w-full px-6 mt-auto mb-8">
-            <PrimaryButton
-              text="Logout"
-              type="button"
-              color="#EF4444"
-              width="100%"
-              status={loading ? "loading" : "authenticated"}
-              radius="12px"
-              hoverColor="#DC2626"
-              textcolor="white"
-              onClick={() => handleSignOut()}
-            />
+
+              <PrimaryButton
+                type="button"
+                onClick={() => handleEdit()}
+                text={isEdit ? "Done" : "Edit"}
+                radius="10px"
+                height="50px"
+                hoverColor="lightgray"
+                width="100%"
+                border="1px solid lightgray"
+                color="white"
+                textcolor="black"
+                Icon={
+                  <div className="w-7.5 h-7.5 bg-white rounded-full">
+                    <PencilEditIcon />
+                  </div>
+                }
+              />
+            </div>
           </div>
-        </>
-      )}
-      <div
-        onClick={() => setProfile(false)}
-        className="w-10 h-10 absolute top-4 right-4 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 active:bg-gray-300 cursor-pointer transition-all duration-200 hover:scale-110 active:scale-95 shadow-xs"
-        aria-label="Close account menu"
-      >
-        <CloseVector width="24px" height="24px" />
-      </div>
-    </motion.aside>
-  </>
+        ) : (
+          <>
+            <div className="w-full flex flex-col items-center pt-8 pb-6 border-b border-gray-100">
+              <h2 className="text-xl font-bold text-gray-800">
+                {usersession?.user.email || "User"}
+              </h2>
+              <p className="text-sm text-gray-500 capitalize">
+                {usersession?.role || "Member"}
+              </p>
+            </div>
+            <ul className="menu_container flex flex-col items-center w-full gap-y-3 mt-8 mb-8 px-6">
+              {onOpenNotifications && (
+                <li className="side_link w-full h-14 text-center rounded-xl transition-all duration-200">
+                  <button
+                    type="button"
+                    onClick={onOpenNotifications}
+                    className="w-full h-full flex flex-row items-center cursor-pointer gap-x-4 px-4 rounded-xl transition-all duration-200 hover:bg-linear-to-r hover:from-blue-50 hover:to-purple-50 hover:shadow-md hover:scale-[1.02] active:scale-[0.98] group"
+                  >
+                    <div className="transition-transform duration-200 group-hover:scale-110">
+                      <NotificationIcon />
+                    </div>
+                    <h3 className="text-base font-semibold text-gray-700 group-hover:text-gray-900">
+                      Notifications
+                    </h3>
+                    {notificationCount > 0 && (
+                      <span className="ml-auto min-w-6 h-6 px-1.5 grid place-items-center rounded-full bg-red-500 text-white text-xs font-bold">
+                        {notificationCount > 99 ? "99+" : notificationCount}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )}
+              {filteredMenuItems.map((item) => (
+                <MenuItem
+                  key={item.name}
+                  item={item}
+                  onEditHomeClick={handleEditHomeClick}
+                  onNavigate={handleNavigate}
+                />
+              ))}
+            </ul>
+            <div className="w-full px-6 mt-auto mb-8">
+              <PrimaryButton
+                text="Logout"
+                type="button"
+                color="#EF4444"
+                width="100%"
+                status={loading ? "loading" : "authenticated"}
+                radius="12px"
+                hoverColor="#DC2626"
+                textcolor="white"
+                onClick={() => handleSignOut()}
+              />
+            </div>
+          </>
+        )}
+        <div
+          onClick={() => setProfile(false)}
+          className="w-10 h-10 absolute top-4 right-4 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 active:bg-gray-300 cursor-pointer transition-all duration-200 hover:scale-110 active:scale-95 shadow-xs"
+          aria-label="Close account menu"
+        >
+          <CloseVector width="24px" height="24px" />
+        </div>
+      </motion.aside>
+    </>
   );
 }
 
-// Memoized MenuItem component to prevent unnecessary re-renders
 interface MenuItemProps {
   item: (typeof AccountMenuItems)[0];
   onEditHomeClick: () => void;

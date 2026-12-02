@@ -1,142 +1,175 @@
 "use client";
 
-import { ChangeEvent, useEffect, useState } from "react";
+import { ChangeEvent, KeyboardEvent, useState } from "react";
 import { Input, Textarea } from "@heroui/react";
-import PrimaryButton from "@/src/app/component/Button";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCheck, faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { errorToast } from "@/src/app/component/Loading";
 import { useGlobalStore } from "@/src/context/GlobalContext";
 
-const inputClasses = {
-  label: "text-sm font-semibold text-gray-700",
-  input: "text-base",
-  inputWrapper:
-    "border-2 hover:border-blue-400 focus-within:border-blue-500 transition-colors",
+const fieldClasses = {
+  label: "text-sm font-medium text-slate-700",
+  inputWrapper: "border-slate-300 group-data-[focus=true]:border-slate-500",
 };
 
-const normalDetailInitial = { info_title: "", info_value: "" };
+const emptyDetail = { info_title: "", info_value: "" };
 
-const NormalDetail = () => {
+/**
+ * Inline editor for a product's NORMAL details (title + description).
+ * Adds a new detail when `productdetailindex` is -1, otherwise edits that one.
+ */
+export const DetailsModal = () => {
   const product = useGlobalStore((s) => s.product);
-  const globalindex = useGlobalStore((s) => s.globalindex);
   const setproduct = useGlobalStore((s) => s.setproduct);
+  const globalindex = useGlobalStore((s) => s.globalindex);
   const setglobalindex = useGlobalStore((s) => s.setglobalindex);
   const setopenmodal = useGlobalStore((s) => s.setopenmodal);
-  const [index, setindex] = useState(-1);
-  const [normaldetail, setnormal] = useState(normalDetailInitial);
+  const [detail, setdetail] = useState(emptyDetail);
 
-  useEffect(() => {
-    const isEdit = globalindex.productdetailindex !== -1;
-    if (isEdit) {
-      setnormal({
-        info_title: product.details[globalindex.productdetailindex].info_title,
-        info_value: product.details[globalindex.productdetailindex]
-          .info_value[0] as string,
-      });
-    }
-    setindex(globalindex.productdetailindex);
-  }, [globalindex.productdetailindex]);
+  const index = globalindex.productdetailindex;
+  const isEdit = index !== -1;
+
+  // Load the chosen detail whenever the edited row changes
+  const [syncedIndex, setSyncedIndex] = useState<number | null>(null);
+  if (syncedIndex !== index) {
+    setSyncedIndex(index);
+    const existing = isEdit ? product.details[index] : undefined;
+    setdetail(
+      existing
+        ? {
+            info_title: existing.info_title,
+            info_value: (existing.info_value[0] as string) ?? "",
+          }
+        : emptyDetail,
+    );
+  }
+
+  const title = detail.info_title.trim();
+  const value = detail.info_value.trim();
+  const canSave = title.length > 0 && value.length > 0;
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
-    setnormal((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setdetail((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleAdd = () => {
-    const updatedetail = [...product.details];
-    const isExist = updatedetail.some(
-      (obj, idx) => idx !== index && obj.info_title === normaldetail.info_title,
-    );
-    if (isExist) {
-      errorToast("Name Already Exist");
-      return;
-    }
-
-    if (index === -1) {
-      updatedetail.push({
-        info_title: normaldetail.info_title,
-        info_type: "NORMAL",
-        info_value: [normaldetail.info_value],
-      });
-    } else {
-      updatedetail[index].info_title = normaldetail.info_title;
-      updatedetail[index].info_value[0] = normaldetail.info_value;
-      updatedetail[index].info_type = "NORMAL";
-    }
-
-    setproduct({ ...product, details: updatedetail });
+  const close = () => {
+    setdetail(emptyDetail);
     setglobalindex((prev) => ({ ...prev, productdetailindex: -1 }));
-    setnormal(normalDetailInitial);
     setopenmodal((prev) => ({ ...prev, productdetail: false }));
   };
 
+  const handleSave = () => {
+    if (!canSave) return;
+    const isExist = product.details.some(
+      (obj, idx) =>
+        idx !== index &&
+        obj.info_title.trim().toLowerCase() === title.toLowerCase(),
+    );
+    if (isExist) {
+      errorToast("A detail with this title already exists");
+      return;
+    }
+
+    const updated = {
+      info_title: title,
+      info_type: "NORMAL" as const,
+      info_value: [value],
+    };
+    setproduct((prev) => ({
+      ...prev,
+      details: isEdit
+        ? prev.details.map((obj, idx) =>
+            idx === index ? { ...obj, ...updated } : obj,
+          )
+        : [...prev.details, updated],
+    }));
+    close();
+  };
+
+  // The editor sits inside the product <form>: Enter in the title must not
+  // submit the whole product.
+  const handleTitleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleSave();
+    }
+  };
+
   return (
-    <div
-      className="normalDetail w-full sm:w-[90%] md:w-[85%] lg:w-[80%] 
-      h-full flex flex-col justify-center gap-y-4 sm:gap-y-5 
-      bg-white rounded-xl p-4 sm:p-5 md:p-6 shadow-lg border border-gray-200"
-    >
+    <div className="details_modal w-full rounded-xl border border-slate-300 bg-slate-50 p-4 flex flex-col gap-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-semibold text-slate-900">
+            {isEdit ? "Edit detail" : "New detail"}
+          </h4>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Shown on the product page, e.g. Material: 100% cotton.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Close editor"
+          className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-white transition-colors"
+        >
+          <FontAwesomeIcon icon={faXmark} />
+        </button>
+      </div>
+
       <Input
         type="text"
         name="info_title"
         label="Title"
-        value={normaldetail.info_title}
+        labelPlacement="outside"
+        placeholder="e.g. Material"
+        value={detail.info_title}
         onChange={handleChange}
-        size="lg"
+        onKeyDown={handleTitleKeyDown}
         variant="bordered"
-        placeholder="Enter detail title"
-        classNames={inputClasses}
-      />
-      <Textarea
-        value={normaldetail.info_value}
-        size="lg"
-        label="Description"
-        onChange={handleChange}
-        name="info_value"
-        variant="bordered"
-        placeholder="Enter detail description"
-        minRows={4}
+        autoFocus
         classNames={{
-          ...inputClasses,
-          inputWrapper: inputClasses.inputWrapper + " min-h-[120px]",
+          ...fieldClasses,
+          inputWrapper: `${fieldClasses.inputWrapper} bg-white`,
         }}
       />
-      <PrimaryButton
-        onClick={handleAdd}
-        type="button"
-        text="Add Detail"
-        color="#35C191"
-        radius="10px"
-        width="100%"
-        height="50px"
-        disable={
-          normaldetail.info_value.length === 0 ||
-          normaldetail.info_title.length === 0
-        }
+      <Textarea
+        name="info_value"
+        label="Description"
+        labelPlacement="outside"
+        placeholder="e.g. 100% organic cotton"
+        value={detail.info_value}
+        onChange={handleChange}
+        variant="bordered"
+        minRows={3}
+        classNames={{
+          ...fieldClasses,
+          inputWrapper: `${fieldClasses.inputWrapper} bg-white`,
+        }}
       />
-    </div>
-  );
-};
 
-export const DetailsModal = () => {
-  const setopenmodal = useGlobalStore((s) => s.setopenmodal);
-
-  return (
-    <div
-      className="details_modal bg-linear-to-br from-blue-100 via-indigo-100 to-purple-100 
-      w-full h-full flex flex-col gap-y-5 items-center 
-      px-3 sm:px-4 md:px-6 py-5 sm:py-6 md:py-8 rounded-xl shadow-inner border border-blue-200"
-    >
-      <NormalDetail />
-      <PrimaryButton
-        width="80%"
-        height="50px"
-        radius="10px"
-        text="Back"
-        onClick={() => setopenmodal((prev) => ({ ...prev, productdetail: false }))}
-        color="#CE9EAD"
-        type="button"
-      />
+      <div className="flex flex-row justify-end gap-2">
+        <button
+          type="button"
+          onClick={close}
+          className="h-10 px-4 rounded-lg text-sm font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-colors max-small_phone:flex-1"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={!canSave}
+          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg text-sm font-semibold bg-slate-900 text-white shadow-sm hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed max-small_phone:flex-1"
+        >
+          <FontAwesomeIcon
+            icon={isEdit ? faCheck : faPlus}
+            className="text-xs"
+          />
+          {isEdit ? "Save changes" : "Add detail"}
+        </button>
+      </div>
     </div>
   );
 };

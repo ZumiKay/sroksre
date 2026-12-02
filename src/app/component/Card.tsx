@@ -4,6 +4,7 @@ import Image, { StaticImageData } from "next/image";
 import PrimaryButton from "./Button";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faArrowRight,
   faCheck,
   faImage,
   faPercent,
@@ -17,7 +18,7 @@ import { useGlobalStore } from "@/src/context/GlobalContext";
 import Checkmark from "../../../public/Image/Checkmark.svg";
 import { SubInventoryMenu } from "./Navbar";
 import { errorToast } from "./Loading";
-import { useRouter } from "next/navigation";
+import Link, { useLinkStatus } from "next/link";
 import {
   Orderpricetype,
   totalpricetype,
@@ -26,7 +27,7 @@ import {
 import { StockEditTarget } from "./Modals/productStockTarget";
 import { Chip, Skeleton } from "@heroui/react";
 import { ApiRequest, useScreenSize } from "@/src/context/CustomHook";
-import { SelectionCustom } from "./Pagination_Component";
+import { SelectField } from "./SelectField";
 import {
   productcoverstype,
   VariantValueObjType,
@@ -68,6 +69,43 @@ const editactionMenu = [
   },
 ];
 
+/** Spinner shown over a card while its product page is loading */
+const CardLinkPending = () => {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={`absolute inset-0 grid place-content-center bg-white/50 transition-opacity duration-200 ${
+        pending ? "opacity-100" : "opacity-0 pointer-events-none"
+      }`}
+    >
+      <span className="w-8 h-8 rounded-full border-3 border-gray-300 border-t-gray-900 animate-spin" />
+    </span>
+  );
+};
+
+/** Admin card button that opens the product page */
+const ViewProductLink = ({ id }: { id: number }) => (
+  <Link
+    href={`/product/detail/${id}`}
+    className="relative z-2 inline-flex w-full items-center justify-center gap-2 h-9 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+  >
+    View product
+    <FontAwesomeIcon icon={faArrowRight} className="text-xs" />
+    <ViewProductPending />
+  </Link>
+);
+
+const ViewProductPending = () => {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <span
+      aria-hidden
+      className="w-3.5 h-3.5 rounded-full border-2 border-slate-300 border-t-slate-700 animate-spin"
+    />
+  ) : null;
+};
+
 const Card = memo(function Card(props: cardprops) {
   const promotion = useGlobalStore((s) => s.promotion);
   const setpromotion = useGlobalStore((s) => s.setpromotion);
@@ -75,7 +113,6 @@ const Card = memo(function Card(props: cardprops) {
   const setopenmodal = useGlobalStore((s) => s.setopenmodal);
   const allData = useGlobalStore((s) => s.allData);
   const setalldata = useGlobalStore((s) => s.setalldata);
-  const route = useRouter();
   const isProduct = useMemo(
     () => promotion.Products.find((i) => i.id === props.id),
     [promotion.Products, props.id],
@@ -123,7 +160,7 @@ const Card = memo(function Card(props: cardprops) {
         } else {
           if (isProduct) {
             const isExist = promotion.tempproduct?.includes(id);
-            !isExist && temp.push(id);
+            if (!isExist) temp.push(id);
             let allproduct = [...(allData?.product ?? [])];
             allproduct = allproduct.map((i) => {
               if (i.id === id) {
@@ -163,11 +200,14 @@ const Card = memo(function Card(props: cardprops) {
     },
     [
       promotion.Products,
-      props.discount,
-      isProduct,
       promotion.tempproduct,
-      allData?.product,
+      props.discount,
+      props.name,
+      props.img,
+      props.price,
       setpromotion,
+      isProduct,
+      allData?.product,
       setalldata,
       setglobalindex,
       setopenmodal,
@@ -255,7 +295,7 @@ const Card = memo(function Card(props: cardprops) {
       onMouseLeave={handleMouseLeave}
       onTouchStart={handleMouseEnter}
       onTouchCancel={handleMouseLeave}
-      className={`card__container ${props.width ? "" : "w-full max-w-sm"} h-fit flex flex-col mx-auto
+      className={`card__container group relative ${props.width ? "" : "w-full max-w-sm"} h-fit flex flex-col mx-auto
        rounded-xl shadow-xs transition-all duration-300 overflow-hidden animate-fade-in
        ${
          promotion.selectproduct
@@ -266,6 +306,18 @@ const Card = memo(function Card(props: cardprops) {
        }
         `}
     >
+      {/* The whole card opens the product, except while picking products
+          for a promotion. Admins get a "View product" button instead, so a
+          tap on a phone can reveal the edit menu without leaving the page. */}
+      {!promotion.selectproduct && !props.isAdmin && props.id && (
+        <Link
+          href={`/product/detail/${props.id}`}
+          aria-label={props.name}
+          className="absolute inset-0 z-1 rounded-xl outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
+        >
+          <CardLinkPending />
+        </Link>
+      )}
       <div
         onClick={() => {
           if (promotion.selectproduct) {
@@ -293,7 +345,7 @@ const Card = memo(function Card(props: cardprops) {
         {promotion.selectproduct && isProduct && (
           <div className="absolute inset-0 bg-blue-500/10 pointer-events-none" />
         )}
-        <span className="absolute top-3 right-3">
+        <span className="absolute top-3 right-3 z-2">
           {shouldShowCheckmark ? (
             <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shadow-md shadow-blue-300">
               {showCheckmark}
@@ -315,17 +367,20 @@ const Card = memo(function Card(props: cardprops) {
           )}
         </span>
       </div>
-      <div
-        onClick={() =>
-          !promotion.selectproduct && route.push(`/product/detail/${props.id}`)
-        }
-        className="card_detail w-full h-fit font-semibold flex flex-col justify-center gap-y-2 px-3 py-3 rounded-b-md text-sm"
-      >
-        <p className="card_info w-full max-w-100 h-fit text-lg">
+      <div className="card_detail w-full h-fit font-semibold flex flex-col justify-center gap-y-2 px-3 py-3 rounded-b-md text-sm">
+        <p
+          className={`card_info w-full max-w-100 h-fit text-lg line-clamp-2 underline-offset-4 ${
+            props.isAdmin ? "" : "group-hover:underline"
+          }`}
+        >
           {props.name.length > 0 ? props.name : "No Product Created"}
         </p>
 
         {hasDiscount ? showDiscountPrice : showOriginalPrice}
+
+        {props.isAdmin && !promotion.selectproduct && props.id ? (
+          <ViewProductLink id={props.id} />
+        ) : null}
       </div>
       {props.button && (
         <PrimaryButton type="button" text="Add To Cart" width={"100%"} />
@@ -351,7 +406,7 @@ const Card = memo(function Card(props: cardprops) {
           </button>
         </div>
       )}
-      {showLowStock}
+      {showLowStock && <div className="relative z-2">{showLowStock}</div>}
     </div>
   );
 });
@@ -512,6 +567,8 @@ export const SecondayCard = memo(function SecondayCard(
     [props.maxqty],
   );
 
+  const { id: cartItemId, setreloadcart, removecart } = props;
+
   const handleEditQty = useCallback(
     async (value: string) => {
       const val = parseInt(`${value}`);
@@ -521,7 +578,7 @@ export const SecondayCard = memo(function SecondayCard(
         undefined,
         "PUT",
         "JSON",
-        { id: props.id, qty: val },
+        { id: cartItemId, qty: val },
       );
       setloading(false);
 
@@ -530,16 +587,16 @@ export const SecondayCard = memo(function SecondayCard(
         return;
       }
       seteditqty(value !== "" ? val : 0);
-      props.setreloadcart(true);
+      setreloadcart(true);
     },
-    [props.id, props.setreloadcart],
+    [cartItemId, setreloadcart],
   );
 
   const handleDelete = useCallback(async () => {
     setloading(true);
-    await props.removecart();
+    await removecart();
     setloading(false);
-  }, [props.removecart]);
+  }, [removecart]);
 
   return (
     <div className="w-full flex flex-col gap-y-3 p-2">
@@ -584,15 +641,16 @@ export const SecondayCard = memo(function SecondayCard(
               <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
                 Quantity
               </label>
-              <SelectionCustom
-                label="QTY"
-                placeholder="Select"
+              <SelectField
+                ariaLabel="Quantity"
+                placeholder="Qty"
                 size="sm"
-                style={{ width: "130px" }}
+                className="w-32.5"
                 value={editqty.toString()}
                 isLoading={loading}
-                onChange={(value) => handleEditQty(value as string)}
-                data={qtyOptions}
+                isDisabled={loading}
+                onChange={handleEditQty}
+                options={qtyOptions}
               />
             </div>
 

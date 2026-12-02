@@ -5,26 +5,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Usersessiontype } from "../types/user.type";
 
 /**
- * Validates the user's session and exposes a `sessionExpired` flag.
- *
- * When the session is confirmed expired by the server, `sessionExpired` flips
- * to `true`. The caller is responsible for rendering the <SessionExpiredModal>
- * based on this flag — the hook never triggers a hard sign-out directly.
- *
- * Network/transient failures do NOT set `sessionExpired`; the user stays
- * logged in and the failed action is simply blocked.
- */
+ * Validates the user's session and exposes a sessionExpired flag.
+ * Network/transient failures do NOT set sessionExpired */
 const useCheckSession = () => {
   const { status, data, update } = useSession();
   const [sessionExpired, setSessionExpired] = useState(false);
   const isHandlingRef = useRef(false);
 
-  // Expose for tests / consumers that need to reset the flag (e.g. after modal closes)
   const clearSessionExpired = useCallback(() => {
     setSessionExpired(false);
   }, []);
 
-  // Immediately detect an already-expired session on mount / session data change
+  // Immediately detect an already-expired session on mount
   useEffect(() => {
     if (
       status === "authenticated" &&
@@ -44,8 +36,7 @@ const useCheckSession = () => {
   }, [status, data?.expires]);
 
   /**
-   * Call before any server action. Returns `true` if the session is valid,
-   * `false` (and sets `sessionExpired` when appropriate) if not.
+   * Call before any server action.
    */
   const handleCheckSession = useCallback(async (): Promise<boolean> => {
     if (status === "loading" || isHandlingRef.current) return false;
@@ -54,7 +45,7 @@ const useCheckSession = () => {
     if (!usersession) return false;
 
     // Session was already marked expired by the server
-    if ((data as any)?.expires === "0") {
+    if (data?.expires === "0") {
       if (!isHandlingRef.current) {
         isHandlingRef.current = true;
         setSessionExpired(true);
@@ -83,10 +74,8 @@ const useCheckSession = () => {
           return false;
         }
 
-        // null/undefined → transient failure (network blip, cold start). Keep user in.
         return true;
       } catch {
-        // Network or unexpected error — do NOT sign out. Let the action proceed
         // optimistically; if the session is truly dead the server action will fail.
         return true;
       }

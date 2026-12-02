@@ -1,8 +1,5 @@
 "use client";
-import {
-  BannerInitialize,
-  useGlobalStore,
-} from "@/src/context/GlobalContext";
+import { BannerInitialize, useGlobalStore } from "@/src/context/GlobalContext";
 import { useCallback, useState, memo } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -29,8 +26,8 @@ import {
 } from "../../severactions/actions";
 import { ApiRequest, useEffectOnce } from "@/src/context/CustomHook";
 import { errorToast, successToast } from "../Loading";
-import { SecondaryModal } from "../Modals";
-import { SelectAndSearchProduct } from "../Banner";
+import { Modal } from "../Modals";
+import { SelectField, pagedResult } from "../SelectField";
 import { ImageUpload } from "./Image";
 import { DeleteTempImage } from "../../dashboard/inventory/varaint_action";
 import { Input } from "@heroui/react";
@@ -132,7 +129,7 @@ export const BannerModal = memo(function BannerModal({
         errorToast("Error Connection");
       }
     };
-    globalindex.bannereditindex !== -1 && fetchdata();
+    if (globalindex.bannereditindex !== -1) fetchdata();
   });
 
   const handleCreate = useCallback(async () => {
@@ -170,7 +167,7 @@ export const BannerModal = memo(function BannerModal({
         }
         setbanner(BannerInitialize);
         successToast("Banner Created");
-        setreloaddata && setreloaddata(true);
+        setreloaddata?.(true);
       } else {
         const update = await ApiRequest(URL, undefined, "PUT", "JSON", banner);
         setloading(false);
@@ -186,7 +183,7 @@ export const BannerModal = memo(function BannerModal({
         setglobalindex((prev) => ({ ...prev, bannereditindex: -1 }));
 
         successToast("Banner Updated");
-        setreloaddata && setreloaddata(true);
+        setreloaddata?.(true);
       }
       setbanner(BannerInitialize);
     } else {
@@ -230,7 +227,7 @@ export const BannerModal = memo(function BannerModal({
       if (type === "parentcate")
         setbanner((prev) => ({
           ...prev,
-          parentcate: value as any,
+          parentcate: value as SelectType,
           childcate: undefined,
         }));
       else
@@ -249,7 +246,7 @@ export const BannerModal = memo(function BannerModal({
   const hasImage = banner.image?.url?.length > 0;
 
   return (
-    <SecondaryModal
+    <Modal
       open={openmodal.createBanner}
       size="full"
       placement="center"
@@ -373,7 +370,7 @@ export const BannerModal = memo(function BannerModal({
               <span className="text-xs text-slate-500">
                 {banner.size === "small"
                   ? "Best at 1:1 or 4:3"
-                  : "Best at 16:9 or 4:3"}
+                  : "16:9, at least 1920×1080"}
               </span>
             </button>
           )}
@@ -396,12 +393,22 @@ export const BannerModal = memo(function BannerModal({
               label="Products"
               hint="Customers see these products when they open the banner."
             >
-              <SelectAndSearchProduct
-                getdata={(take, value) => getSelectItems(take, value, "prod")}
-                onSelect={(value) =>
-                  handleSelectProduct("selectedproduct", value)
+              <SelectField
+                selectionMode="multiple"
+                ariaLabel="Products"
+                placeholder="Search products"
+                searchOnEmpty
+                isClearable
+                loadOptions={async (query, limit) =>
+                  pagedResult(await getSelectItems(limit, query, "prod"), limit)
                 }
-                value={banner.selectedproduct}
+                value={banner.selectedproduct ?? []}
+                onChange={(value) =>
+                  handleSelectProduct(
+                    "selectedproduct",
+                    value.length > 0 ? value : undefined,
+                  )
+                }
               />
             </Field>
           )}
@@ -415,33 +422,45 @@ export const BannerModal = memo(function BannerModal({
                 onChange={(value) => setField("linktype", value)}
               />
               <Field label="Parent category">
-                <SelectAndSearchProduct
-                  getdata={(_, value) => getCategory("parent", value, 0)}
-                  onSelect={(value) => handleSelectProduct("parentcate", value)}
-                  value={banner.parentcate ? [banner.parentcate] : undefined}
+                <SelectField
+                  ariaLabel="Parent category"
                   placeholder="Search parent categories"
-                  singleselect
+                  searchOnEmpty
+                  isClearable
+                  loadOptions={async (query) =>
+                    (await getCategory("parent", query, 0))?.data ?? []
+                  }
+                  value={banner.parentcate ?? null}
+                  onChange={(_, option) =>
+                    handleSelectProduct("parentcate", option)
+                  }
                 />
               </Field>
               {banner.linktype === "sub" &&
                 (banner.parentcate ? (
                   <Field label="Sub category">
-                    <SelectAndSearchProduct
+                    <SelectField
                       // Remount when the parent changes so old results clear
                       key={banner.parentcate.value}
-                      getdata={(_, value) =>
-                        getCategory(
-                          "child",
-                          value,
-                          parseInt(banner.parentcate?.value.toString() ?? "0"),
-                        )
-                      }
-                      onSelect={(value) =>
-                        handleSelectProduct("childcate", value)
-                      }
-                      value={banner.childcate ? [banner.childcate] : undefined}
+                      ariaLabel="Sub category"
                       placeholder="Search sub categories"
-                      singleselect
+                      searchOnEmpty
+                      isClearable
+                      loadOptions={async (query) =>
+                        (
+                          await getCategory(
+                            "child",
+                            query,
+                            parseInt(
+                              banner.parentcate?.value.toString() ?? "0",
+                            ),
+                          )
+                        )?.data ?? []
+                      }
+                      value={banner.childcate ?? null}
+                      onChange={(_, option) =>
+                        handleSelectProduct("childcate", option)
+                      }
                     />
                   </Field>
                 ) : (
@@ -466,7 +485,7 @@ export const BannerModal = memo(function BannerModal({
           setreloaddata={setreloaddata}
         />
       )}
-    </SecondaryModal>
+    </Modal>
   );
 });
 
@@ -474,7 +493,7 @@ const SIZE_OPTIONS: Option[] = [
   {
     value: "normal",
     label: "Normal",
-    description: "Full width, 16:9",
+    description: "Full width and slideshows, 16:9",
     icon: faExpand,
   },
   {
