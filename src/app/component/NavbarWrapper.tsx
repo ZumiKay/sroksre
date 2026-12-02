@@ -21,14 +21,11 @@ export default function NavbarWrapper() {
   const [initialCartCount, setInitialCartCount] = useState(0);
   const [initialNotificationCount, setInitialNotificationCount] = useState(0);
   const [loading, setLoading] = useState(false);
-
-  // Refs for cleanup and preventing duplicate fetches
   const isFetchingRef = useRef(false);
   const hasFetchedRef = useRef(false);
 
   const userSession = useMemo(() => data as unknown as Usersessiontype, [data]);
 
-  // Memoized fetch function to prevent recreating on every render
   const fetchInitialData = useCallback(async () => {
     // Prevent duplicate fetches
     if (isFetchingRef.current || hasFetchedRef.current) return;
@@ -50,8 +47,6 @@ export default function NavbarWrapper() {
 
       if (!userSession) return;
 
-      // Unread notifications for everyone (admins: store events, customers:
-      // their order status); cart count for customers only. In parallel.
       const [notificationResponse, cartResponse] = await Promise.all([
         ApiRequest(API_ENDPOINTS.NOTIFICATION_CHECK, undefined, "GET"),
         userSession.role !== "ADMIN"

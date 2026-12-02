@@ -7,7 +7,7 @@ interface UseDataRefreshProps<T> {
   onRefresh: (data: T) => void;
   enabled: boolean;
   endpoint: string;
-  interval?: number; // Optional polling interval in ms
+  interval?: number;
 }
 
 /**
@@ -20,8 +20,6 @@ export function useDataRefresh<T = unknown>({
   endpoint,
   interval,
 }: UseDataRefreshProps<T>) {
-  // Latest callback, so an inline onRefresh doesn't restart the poll timer
-  // on every render of the caller
   const onRefreshRef = useRef(onRefresh);
   useEffect(() => {
     onRefreshRef.current = onRefresh;

@@ -162,8 +162,6 @@ export default function Navbar({
     );
   }, [isCompact]);
 
-  // While compact, the first tap only expands the bar; it doesn't reach the
-  // logo or anything else underneath.
   const handleCompactTap = (e: React.MouseEvent) => {
     if (!isCompact) return;
     e.preventDefault();

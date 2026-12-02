@@ -5,15 +5,6 @@ import { Allstatus } from "@/src/types/order.type";
 import { pushAdminNotification } from "@/src/lib/socketAuth";
 import { orderPagePath } from "@/src/lib/siteUrl";
 
-/**
- * Server-only notification writers.
- *
- * These are deliberately NOT Server Actions (no "use server"): they are called
- * by trusted server code such as payment confirmation, on behalf of customers
- * who are not admins. Keeping them out of a "use server" file means the
- * browser cannot invoke them with arbitrary content or links.
- */
-
 /** Notify the store admin. */
 export const SaveNotification = async (
   data: NotificationType,
@@ -77,8 +68,7 @@ const ORDER_STATUS_MESSAGE: Partial<Record<Allstatus, string>> = {
 };
 
 export const orderStatusMessage = (orderId: string, status: string) => {
-  const tail =
-    ORDER_STATUS_MESSAGE[status as Allstatus] ?? `is now ${status}`;
+  const tail = ORDER_STATUS_MESSAGE[status as Allstatus] ?? `is now ${status}`;
   return `Your order #${orderId} ${tail}`;
 };
 
