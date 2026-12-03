@@ -25,6 +25,7 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import {
+  ElementType,
   KeyboardEvent,
   ReactNode,
   useEffect,
@@ -65,7 +66,7 @@ interface CommonProps {
   isRequired?: boolean;
   isDisabled?: boolean;
   isClearable?: boolean;
-  labelEnd?: string;
+  labelEnd?: ReactNode | string;
   name?: string;
   size?: "sm" | "md" | "lg";
   isInvalid?: boolean;
