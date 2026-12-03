@@ -14,6 +14,7 @@
     "postinstall": "prisma generate",
     "typecheck": "next typegen && tsc --noEmit",
     "seed": "tsx prisma/seed.ts",
+    "seed:admin": "tsx --tsconfig tsconfig.json prisma/seed/admin/seed-admin.ts",
     "seed:products": "tsx --tsconfig tsconfig.json prisma/seed/product/seed-products.ts",
     "mfa:reset": "tsx --tsconfig tsconfig.json scripts/mfa-reset.ts"
   },

@@ -1,0 +1,62 @@
+name: Migrate production DB
+
+# Applies pending Prisma migrations to the production Neon database after CI
+# passes on main. CI has already run the same migrations against a throwaway
+# Postgres, so a broken migration fails there first.
+#
+# Setup (GitHub → Settings → Environments → "production"):
+#   - Secret DATABASE_MIGRATE_URL: Neon OWNER role, DIRECT host (no "-pooler"), e.g.
+#     postgresql://<owner>:<password>@ep-xxx.ap-southeast-1.aws.neon.tech/sroksre_db?sslmode=require
+#   - Deployment branches: main only (optionally add required reviewers).
+# The owner URL lives only here, never in Vercel.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One migration at a time, and never cancel one that is running.
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    # After a successful CI run for a push to main, or a manual run from main.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The exact commit CI tested, not whatever main points to now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # Placeholder URL: postinstall runs `prisma generate`, which loads
+      # prisma.config.ts. The real secret is only given to the migrate step.
+      - name: Install dependencies
+        run: npm ci
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+        env:
+          # prisma.config.ts reads DATABASE_URL when NODE_ENV isn't "production".
+          DATABASE_URL: ${{ secrets.DATABASE_MIGRATE_URL }}
