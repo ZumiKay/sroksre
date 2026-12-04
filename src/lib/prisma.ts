@@ -1,13 +1,29 @@
 import { PrismaClient } from "@/prisma/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-const adapter = new PrismaPg({
-  connectionString:
-    process.env.NODE_ENV === "production"
-      ? process.env.DATABASE_PROD_POSTGRES_PRISMA_URL ||
-        process.env.DATABASE_URL
-      : process.env.DATABASE_URL,
-});
+const connectionString =
+  process.env.NODE_ENV === "production"
+    ? process.env.DATABASE_PROD_POSTGRES_PRISMA_URL || process.env.DATABASE_URL
+    : process.env.DATABASE_URL;
+
+// Logged once per server start so the deployment logs show which database is in
+// use. Host, database and user only; the password is never logged.
+const describeDatabase = (url: string | undefined): string => {
+  if (!url) return "no database URL set";
+  try {
+    const { hostname, pathname, username } = new URL(url);
+    return `${username}@${hostname}/${pathname.slice(1)}`;
+  } catch {
+    return "database URL could not be parsed";
+  }
+};
+if (!globalThis.prismaGlobal) {
+  console.log(
+    `[db] ${process.env.DATABASE_PROD_POSTGRES_PRISMA_URL && process.env.NODE_ENV === "production" ? "DATABASE_PROD_POSTGRES_PRISMA_URL" : "DATABASE_URL"} -> ${describeDatabase(connectionString)}`,
+  );
+}
+
+const adapter = new PrismaPg({ connectionString });
 
 const prismaClientSingleton = () => {
   return new PrismaClient({ adapter });
