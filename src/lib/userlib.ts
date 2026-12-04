@@ -32,8 +32,13 @@ interface AuthReturnType {
   success: boolean;
   data?: Partial<Usersessiontype>;
   message?: string;
-  /** Set when the password was right but a two-factor code is missing or wrong. */
-  code?: "MFA_REQUIRED" | "MFA_INVALID";
+  /**
+   * Passed to the login page as the sign-in `error`:
+   * - MFA_REQUIRED / MFA_INVALID: password was right, two-factor code missing or wrong.
+   * - ACCOUNT_LOCKED: too many failed attempts.
+   * - SERVER_ERROR: something failed on the server (e.g. the database); see the logs.
+   */
+  code?: "MFA_REQUIRED" | "MFA_INVALID" | "ACCOUNT_LOCKED" | "SERVER_ERROR";
 }
 
 //encode secret
@@ -423,6 +428,7 @@ export const userlogin = async (
     if (lockStatus.isLocked) {
       return {
         success: false,
+        code: "ACCOUNT_LOCKED",
         message: `Account is temporarily locked due to multiple failed login attempts. Please try again in ${lockStatus.remainingTime} minute(s).`,
       };
     }
@@ -450,6 +456,7 @@ export const userlogin = async (
       if (attemptResult.isLocked) {
         return {
           success: false,
+          code: "ACCOUNT_LOCKED",
           message: `Too many failed attempts. Account is locked for ${attemptResult.remainingTime} minute(s).`,
         };
       }
@@ -481,6 +488,7 @@ export const userlogin = async (
         if (attemptResult.isLocked) {
           return {
             success: false,
+            code: "ACCOUNT_LOCKED",
             message: `Too many failed attempts. Account is locked for ${attemptResult.remainingTime} minute(s).`,
           };
         }
@@ -506,7 +514,7 @@ export const userlogin = async (
     };
   } catch (error: unknown) {
     console.log("Login error:", error);
-    return { success: false, message: "Error occurred" };
+    return { success: false, code: "SERVER_ERROR", message: "Error occurred" };
   }
 };
 

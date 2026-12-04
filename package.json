@@ -16,6 +16,7 @@
     "seed": "tsx prisma/seed.ts",
     "seed:admin": "tsx --tsconfig tsconfig.json prisma/seed/admin/seed-admin.ts",
     "seed:products": "tsx --tsconfig tsconfig.json prisma/seed/product/seed-products.ts",
+    "password:reset": "tsx --tsconfig tsconfig.json scripts/password-reset.ts",
     "mfa:reset": "tsx --tsconfig tsconfig.json scripts/mfa-reset.ts"
   },
   "dependencies": {

@@ -92,6 +92,16 @@ export default function AuthenticatePage() {
           setdata((prev) => ({ ...prev, otp: "" }));
           return;
         }
+        if (res?.error === "ACCOUNT_LOCKED") {
+          errorToast(
+            "Too many failed attempts. Account is locked, try again in 15 minutes",
+          );
+          return;
+        }
+        if (res?.error === "SERVER_ERROR") {
+          errorToast("Login failed because of a server error. Please try again later");
+          return;
+        }
         if (res?.error) {
           if (res.status === 401) {
             errorToast("Incorrect Informations");
