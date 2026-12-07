@@ -111,7 +111,7 @@ export const authOptions: NextAuthOptions = {
           }
           console.log("Session deleted on signout:", userToken.sessionid);
         } catch (error) {
-          console.log("Error deleting session on signout:", error);
+          console.error("Error deleting session on signout:", error);
         }
       }
     },
@@ -245,7 +245,7 @@ export const authOptions: NextAuthOptions = {
             cexp: generateExpiration(15, "minutes"),
           };
         } catch (error) {
-          console.log("Token rotation error:", error);
+          console.error("Token rotation error:", error);
           return { ...token, isExpired: true };
         }
       }
@@ -284,7 +284,7 @@ export const authOptions: NextAuthOptions = {
             cexp: generateExpiration(15, "minutes"),
           };
         } catch (error) {
-          console.log("Token auto-refresh error:", error);
+          console.error("Token auto-refresh error:", error);
           return { ...token, isExpired: true };
         }
       }

@@ -8,6 +8,8 @@ const connectionString =
 
 // Logged once per server start so the deployment logs show which database is in
 // use. Host, database and user only; the password is never logged.
+// console.error because next.config.js strips every other console call from
+// production builds.
 const describeDatabase = (url: string | undefined): string => {
   if (!url) return "no database URL set";
   try {
@@ -18,7 +20,7 @@ const describeDatabase = (url: string | undefined): string => {
   }
 };
 if (!globalThis.prismaGlobal) {
-  console.log(
+  console.error(
     `[db] ${process.env.DATABASE_PROD_POSTGRES_PRISMA_URL && process.env.NODE_ENV === "production" ? "DATABASE_PROD_POSTGRES_PRISMA_URL" : "DATABASE_URL"} -> ${describeDatabase(connectionString)}`,
   );
 }
