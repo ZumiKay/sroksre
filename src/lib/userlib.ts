@@ -305,7 +305,7 @@ export const checkAccountLockStatus = async (
       attempts: attempt.failedAttempts,
     };
   } catch (error) {
-    console.error("Error checking lock status:", error);
+    console.log("Error checking lock status:", error);
     return { isLocked: false, attempts: 0 };
   }
 };
@@ -377,7 +377,7 @@ export const recordFailedLoginAttempt = async (
       attempts: newAttemptCount,
     };
   } catch (error) {
-    console.error("Error recording failed attempt:", error);
+    console.log("Error recording failed attempt:", error);
     return { isLocked: false, attempts: 0 };
   }
 };
@@ -403,7 +403,7 @@ export const clearLoginAttempts = async (identifier: string): Promise<void> => {
       });
     }
   } catch (error) {
-    console.error("Error clearing login attempts:", error);
+    console.log("Error clearing login attempts:", error);
   }
 };
 
@@ -513,7 +513,7 @@ export const userlogin = async (
       },
     };
   } catch (error: unknown) {
-    console.error("Login error:", error);
+    console.log("Login error:", error);
     return { success: false, code: "SERVER_ERROR", message: "Error occurred" };
   }
 };
@@ -531,7 +531,7 @@ export const logout = async (sessionid: string): Promise<boolean> => {
     });
     return true;
   } catch (error) {
-    console.error("Logout error:", error);
+    console.log("Logout error:", error);
     throw new Error("Error occurred");
   }
 };
@@ -574,7 +574,7 @@ export const registerUser = async (
 
     return { success: true };
   } catch (error) {
-    console.error("Register user error:", error);
+    console.log("Register user error:", error);
     const issues = (error as { issues?: Array<{ message?: string }> }).issues;
     return {
       success: false,
@@ -619,7 +619,7 @@ export const handleCheckandRegisterUser = async ({
       },
     };
   } catch (error) {
-    console.error("Register user error:", error);
+    console.log("Register user error:", error);
     return {
       success: false,
       message: "Error occurred",
@@ -666,7 +666,7 @@ export const getOAuthInfo = async (
       role: user.role,
     };
   } catch (error) {
-    console.error("OAuth info error:", error);
+    console.log("OAuth info error:", error);
     return null;
   }
 };
