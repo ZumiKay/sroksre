@@ -22,12 +22,18 @@ export const useSocket = () => {
 export const SocketProvider = ({ children }: { children: ReactNode }) => {
   const [sockset, setsocket] = useState<Socket | null>(null);
   const { data: session } = useSession();
-  const isAdmin =
-    (session as unknown as { role?: string } | null)?.role === "ADMIN";
+  const adminSession = session as unknown as {
+    role?: string;
+    adminMfaPending?: boolean;
+  } | null;
+  // Until an admin passes two-factor (when ADMIN_MFA_REQUIRED=true), the
+  // server refuses the socket token, so don't ask for one.
+  const canConnect =
+    adminSession?.role === "ADMIN" && !adminSession.adminMfaPending;
 
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_SOCKET_URL;
-    if (!isAdmin || !url) return;
+    if (!canConnect || !url) return;
 
     const socketIo = io(url, {
       // Called on every connect and reconnect, so a fresh token is used each
@@ -50,7 +56,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       socketIo.disconnect();
       setsocket(null);
     };
-  }, [isAdmin]);
+  }, [canConnect]);
 
   return (
     <SocketContext.Provider value={sockset}>{children}</SocketContext.Provider>

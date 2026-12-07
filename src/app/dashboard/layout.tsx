@@ -3,6 +3,32 @@
 import { getUser } from "@/src/lib/session";
 import { Metadata } from "next";
 import { Role } from "@/prisma/generated/prisma/enums";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/src/app/api/auth/[...nextauth]/route";
+import Prisma from "@/src/lib/prisma";
+import { isAdminMfaRequired } from "@/src/lib/mfa";
+import { Usersessiontype } from "@/src/types/user.type";
+import MfaReminder from "./MfaReminder";
+
+/** Admins without two-factor login get a reminder on every dashboard page. */
+async function getMfaReminder(): Promise<"required" | "recommended" | null> {
+  try {
+    const session = (await getServerSession(
+      authOptions,
+    )) as unknown as Usersessiontype | null;
+    if (session?.role !== Role.ADMIN || !session.userId) return null;
+
+    const admin = await Prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { totpEnabledAt: true },
+    });
+    if (!admin || admin.totpEnabledAt) return null;
+
+    return isAdminMfaRequired() ? "required" : "recommended";
+  } catch {
+    return null;
+  }
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const user = await getUser({
@@ -35,6 +61,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const DashboardLayout = async ({ children }: { children: React.ReactNode }) => {
+  const mfaReminder = await getMfaReminder();
+
   return (
     <section className="min-h-screen w-full h-full bg-linear-to-br from-gray-50 via-white to-indigo-50 relative">
       {/* Decorative Background Elements */}
@@ -44,7 +72,10 @@ const DashboardLayout = async ({ children }: { children: React.ReactNode }) => {
       </div>
 
       {/* Main Content Container */}
-      <div className="relative z-10 w-full h-full">{children}</div>
+      <div className="relative z-10 w-full h-full">
+        {mfaReminder && <MfaReminder mode={mfaReminder} />}
+        {children}
+      </div>
     </section>
   );
 };

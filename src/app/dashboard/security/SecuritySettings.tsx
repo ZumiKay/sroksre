@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -51,6 +53,8 @@ const secondaryButton =
   "inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[10px] border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed";
 
 export default function SecuritySettings() {
+  const { update: updateSession } = useSession();
+  const router = useRouter();
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>({ name: "idle" });
@@ -104,6 +108,11 @@ export default function SecuritySettings() {
       successToast("Two-factor login is on");
       setStep({ name: "codes", codes: res.recoveryCodes });
       loadStatus();
+      // This session now counts as two-factor verified; refresh it so admin
+      // features such as live notifications start without signing in again.
+      void updateSession();
+      // Re-render the dashboard layout so its two-factor reminder goes away.
+      router.refresh();
     });
 
   const regenerate = () =>

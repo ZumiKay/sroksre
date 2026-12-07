@@ -23,6 +23,8 @@ export interface Usersessiontype {
   revoked?: boolean;
   mfaVerified?: boolean;
   cexp?: number; //expiration in seconds
+  /** Admin whose session still needs two-factor (ADMIN_MFA_REQUIRED=true). */
+  adminMfaPending?: boolean;
 }
 
 export type confirmmodaltype = {

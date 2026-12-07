@@ -19,6 +19,7 @@ import { generateRandomPassword } from "@/src/lib/utilities";
 import Prisma from "@/src/lib/prisma";
 import { JwtType, userdata } from "@/src/types/user.type";
 import { NextRequest } from "next/server";
+import { isAdminMfaRequired } from "@/src/lib/mfa";
 
 /**Authentication Features
  * [✓] Credentail / Oauth (Discord , Google)
@@ -198,6 +199,7 @@ export const authOptions: NextAuthOptions = {
           sessionid: createdSession,
           id: sessionData.id || Number(user.id),
           role: sessionData.role,
+          mfaVerified: sessionData.mfaVerified === true,
           cexp: generateExpiration(15, "minutes"), //access token exp
         };
       }
@@ -218,6 +220,7 @@ export const authOptions: NextAuthOptions = {
               sessionid: true,
               revoked: true,
               refresh_token_hash: true,
+              mfaVerified: true,
             },
           });
 
@@ -242,6 +245,8 @@ export const authOptions: NextAuthOptions = {
           return {
             ...token,
             sessionid: newSessionId,
+            // Picks up 2FA turned on during this session (see enableMfa).
+            mfaVerified: dbSession.mfaVerified,
             cexp: generateExpiration(15, "minutes"),
           };
         } catch (error) {
@@ -260,7 +265,7 @@ export const authOptions: NextAuthOptions = {
         try {
           const dbSession = await Prisma.usersession.findUnique({
             where: { refresh_token_hash: hashToken(userToken.sessionid) },
-            select: { expireAt: true, revoked: true },
+            select: { expireAt: true, revoked: true, mfaVerified: true },
           });
 
           if (
@@ -281,6 +286,7 @@ export const authOptions: NextAuthOptions = {
           });
           return {
             ...token,
+            mfaVerified: dbSession.mfaVerified,
             cexp: generateExpiration(15, "minutes"),
           };
         } catch (error) {
@@ -306,6 +312,12 @@ export const authOptions: NextAuthOptions = {
           userId: userToken.id,
           role: userToken.role,
           cexp: userToken.cexp,
+          // Admin APIs (notifications, socket token) refuse this session until
+          // it passes two-factor; the client uses this to skip calling them.
+          adminMfaPending:
+            userToken.role === "ADMIN" &&
+            isAdminMfaRequired() &&
+            userToken.mfaVerified !== true,
           user: {
             ...session.user,
             id: userToken.id,

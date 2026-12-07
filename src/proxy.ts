@@ -7,10 +7,17 @@ import {
   isAdminOnlyRoute,
   methodtype,
 } from "./lib/middlewareaction";
-import { getAdminSessionStatus, isActiveAdminSession } from "./lib/adminGuard";
+import { getAdminSessionStatus } from "./lib/adminGuard";
 
 import { getToken } from "next-auth/jwt";
 import { Role } from "@/prisma/generated/prisma/enums";
+
+// Refused API calls get a real status instead of NextResponse.error(), which
+// the browser reports as a 500 server error.
+const unauthorized = () =>
+  NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+const forbidden = (message = "Forbidden") =>
+  NextResponse.json({ message }, { status: 403 });
 
 export default async function proxy(req: NextRequest) {
   const requestURL = (path: string) => req.nextUrl.pathname.endsWith(path);
@@ -83,16 +90,20 @@ export default async function proxy(req: NextRequest) {
     const route = url.replace("/api", "");
     const verifyroute = VerifyApiRoute(route, method, role);
     if (!verifyroute.success) {
-      return NextResponse.error();
+      return token ? forbidden() : unauthorized();
     }
 
     // Admin routes: the cookie's role can be days old, so confirm the
-    // session is still live and the user is still an admin.
-    if (
-      isAdminOnlyRoute(route, method) &&
-      !(await isActiveAdminSession(token?.sessionid))
-    ) {
-      return NextResponse.error();
+    // session is still live, the user is still an admin and, when
+    // ADMIN_MFA_REQUIRED=true, the session passed two-factor.
+    if (isAdminOnlyRoute(route, method)) {
+      const status = await getAdminSessionStatus(token?.sessionid);
+      if (status === "mfa_required") {
+        return forbidden("Two-factor login required");
+      }
+      if (status !== "ok") {
+        return forbidden();
+      }
     }
 
     return NextResponse.next();
