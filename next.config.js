@@ -12,6 +12,33 @@ const nextConfig = {
   // Turbopack is the default bundler in Next.js 16; no extra config needed
   turbopack: {},
   allowedDevOrigins: ["82cc-116-212-131-218.ngrok-free.app"],
+  // Security headers for every response. No Content-Security-Policy yet: it
+  // needs testing with PayPal, Turnstile and the image hosts before it's added.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Don't let other sites put this site in a frame (clickjacking).
+          { key: "X-Frame-Options", value: "DENY" },
+          // Browsers must use the declared content type.
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Send only the origin to other sites, never full URLs with query strings.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Features this site never uses.
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+          },
+          // HTTPS only for two years (ignored on plain-http localhost).
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000",
+          },
+        ],
+      },
+    ];
+  },
   compiler: {
     // Production builds: strip console.log/info/warn/debug so internal data
     // never shows in the browser console or server logs. console.error stays
@@ -46,10 +73,6 @@ const nextConfig = {
         pathname: "/**",
       },
     ],
-  },
-  env: {
-    KEY_FRONTEND:
-      "4dc0180d676e9ba23390ad6cdd3cdb62271273d23af1f4d2f411b97a1cf20af7",
   },
   // webpack config is only used when running `next dev --webpack` or `next build --webpack`
   // Turbopack is now the default bundler in Next.js 16

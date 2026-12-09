@@ -34,6 +34,8 @@ const allPublicRoute: Map<string, methodtype[]> = new Map([
   ["/users/vfy/check", ["POST"]],
   // Called by PayPal, not a user; the handler verifies PayPal's signature.
   ["/paypal/webhook", ["POST"]],
+  // Called by Vercel Cron, not a user; the handler checks CRON_SECRET.
+  ["/cron/cleanup-sessions", ["GET", "PUT"]],
 ]);
 
 const userRoute: Map<string, methodtype[]> = new Map([

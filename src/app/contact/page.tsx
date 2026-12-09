@@ -15,6 +15,7 @@ export function generateMetadata(): Metadata {
     title: "Contact | SrokSre",
     description:
       "Ask question , send inquiry to us through email from the form",
+    alternates: { canonical: "/contact" },
   };
 }
 const ContactItems = [

@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "SrokSre Online Store. Quality Over Quantity",
     description: "Small Online Store Base in Phnompenh Cambodia",
+    alternates: { canonical: "/" },
     openGraph: {
       title: "SrokSre Online Store",
       description: "Small Online Store Base in Phnompenh Cambodia",

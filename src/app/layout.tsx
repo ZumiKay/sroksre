@@ -44,9 +44,6 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
   ),
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     title: "Srok Sre - Online Store",
     description:
@@ -84,12 +81,11 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
+  // Files in public/ are served from the site root.
+  // Apple touch icons must be PNG/JPG; add one (e.g. 180x180) as `apple` when ready.
   icons: {
-    icon: "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo.svg?alt=media&token=5eb60253-4401-4fc9-a282-e635d132f050",
-    shortcut:
-      "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo.svg?alt=media&token=5eb60253-4401-4fc9-a282-e635d132f050",
-    apple:
-      "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo.svg?alt=media&token=5eb60253-4401-4fc9-a282-e635d132f050",
+    icon: "/Image/Logo-circle.svg",
+    shortcut: "/Image/Logo-circle.svg",
   },
   verification: {
     // Add your verification tokens here

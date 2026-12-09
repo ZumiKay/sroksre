@@ -371,6 +371,23 @@ export const fetchBanner = async (id: number) => {
 /**
  * Fetch enhanced metadata for SEO
  */
+/** Canonical URL for the product list, keeping only the filters that change what's listed. */
+const productListCanonical = (params: {
+  pid?: string;
+  cid?: string;
+  promoid?: string;
+  search?: string;
+  all?: string;
+}): string => {
+  const query = new URLSearchParams();
+  for (const key of ["pid", "cid", "promoid", "search", "all"] as const) {
+    const value = params[key];
+    if (value) query.set(key, key === "all" ? "1" : value);
+  }
+  const qs = query.toString();
+  return qs ? `/product?${qs}` : "/product";
+};
+
 export const fetchCategoryMetadata = async (
   pid?: string,
   cid?: string,
@@ -569,7 +586,7 @@ export const fetchCategoryMetadata = async (
       },
     },
     alternates: {
-      canonical: `/product${pid ? `?pid=${pid}` : ""}${cid ? `${pid ? "&" : "?"}cid=${cid}` : ""}${promoid ? `?promoid=${promoid}` : ""}${search ? `?search=${search}` : ""}${all ? "?all=1" : ""}`,
+      canonical: productListCanonical({ pid, cid, promoid, search, all }),
     },
   };
 };

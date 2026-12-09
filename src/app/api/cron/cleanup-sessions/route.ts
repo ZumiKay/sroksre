@@ -14,7 +14,8 @@ import { timingSafeEquals } from "./helper";
  *   }]
  * }
  *
- * This runs daily at midnight
+ * This runs daily at midnight (UTC). Vercel Cron sends a GET with
+ * "Authorization: Bearer <CRON_SECRET>"; PUT is kept for manual calls.
  *
  * For security, verify the request comes from your cron service
  */
@@ -45,3 +46,6 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
 }
+
+// Vercel Cron calls the path with GET.
+export const GET = PUT;
