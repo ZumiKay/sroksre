@@ -166,11 +166,25 @@ export async function Addaddress(
 
 export const Deleteaddress = async (id: number): Promise<returntype> => {
   try {
-    await Prisma.address.delete({
+    const user = await getUser();
+    if (!user?.userId) {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return { success: false, message: "Invalid Address" };
+    }
+
+    const deleted = await Prisma.address.deleteMany({
       where: {
-        id: id,
+        id,
+        userId: user.userId,
       },
     });
+
+    if (deleted.count === 0) {
+      return { success: false, message: "Address Not Found" };
+    }
 
     return { success: true, message: "Address Deleted" };
   } catch {

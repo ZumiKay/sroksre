@@ -1,13 +1,16 @@
-"use server";
-
 import type { InputJsonValue } from "@/prisma/generated/prisma/internal/prismaNamespace";
 import { VariantTemplateType } from "@/src/app/component/Modals/Variantcomponent/Action";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { NextRequest } from "next/server";
 import { extractQueryParams } from "../../../banner/route";
 import { VariantValueObjType } from "@/src/types/product.type";
 
 export async function PUT(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const { id, variant } = (await req.json()) as VariantTemplateType;
 
   try {
@@ -80,6 +83,10 @@ interface VariantTemplateParam {
 }
 
 export async function GET(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const searchParam = req.nextUrl.toString();
     const { ty, id } = extractQueryParams(
@@ -124,6 +131,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const { id } = await req.json();
     if (!id) {

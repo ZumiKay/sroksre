@@ -6,9 +6,14 @@ import {
   updateProductData,
 } from "@/src/lib/adminlib";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 
 import { NextRequest } from "next/server";
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const { createdproduct } = await req.json();
 
   const created = await CreateProduct(createdproduct);
@@ -19,6 +24,10 @@ export async function POST(req: NextRequest) {
   }
 }
 export async function PUT(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: updateProductData = await req.json();
   const updated = await EditProduct(data);
   if (updated.success) {
@@ -36,6 +45,10 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: {
     id: number;
     variantsectionIds?: Array<number>;
@@ -83,6 +96,10 @@ export async function DELETE(req: NextRequest) {
   }
 }
 export async function GET() {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const product = await Prisma.products.findMany({});
 
   return Response.json({ data: product.length }, { status: 200 });

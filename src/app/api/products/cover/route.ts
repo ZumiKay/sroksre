@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import Prisma from "@/src/lib/prisma";
 import { handleUpload, HandleUploadBody } from "@vercel/blob/client";
-import { getUser } from "@/src/lib/session";
+import { requireAdmin } from "@/src/lib/session";
 import { del } from "@vercel/blob";
 import { DeleteImageTempForCurrentUser } from "./helper/Cleanup";
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 interface DataCoverType {
   url: string;
@@ -14,6 +16,11 @@ interface DataCoverType {
 }
 
 export async function POST(request: Request) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const body = (await request.json()) as HandleUploadBody;
 
@@ -26,18 +33,11 @@ export async function POST(request: Request) {
         /* clientPayload */
       ) => {
         // Generate a client token for the browser to upload the file
-
-        const user = await getUser();
-
-        if (!user) {
-          throw new Error("Unauthorized");
-        }
-
         //Save To Temp DB For Clean up
         await Prisma.tempimage.create({
           data: {
             name: pathname,
-            user_id: user.userId,
+            user_id: admin.userId,
           },
         });
 
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
             "image/gif",
             "image/webp",
           ],
+          maximumSizeInBytes: MAX_UPLOAD_BYTES,
           tokenPayload: JSON.stringify({
             pathname,
           }),
@@ -70,6 +71,10 @@ interface DeleteCoverData {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: DeleteCoverData = await request.json();
   try {
     ///Delete File From DB If Exist

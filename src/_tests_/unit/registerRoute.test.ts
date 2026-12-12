@@ -1,6 +1,6 @@
 //Module mock
 jest.mock("@/src/lib/prisma");
-jest.mock("@/src/lib/session", () => ({ getUser: jest.fn() }));
+jest.mock("@/src/lib/session", () => ({ requireAdmin: jest.fn() }));
 jest.mock("@/src/lib/userlib", () => ({ registerUser: jest.fn() }));
 jest.mock("@/src/lib/turnstile", () => ({ verifyTurnstile: jest.fn() }));
 jest.mock("@/src/lib/emailVerification", () => ({
@@ -16,13 +16,13 @@ jest.mock("@/src/lib/emailVerification", () => ({
 // ── Imports ───────────────────────────────────────────────────────────────────
 import { POST, PUT } from "@/src/app/api/auth/register/route";
 import Prisma from "@/src/lib/prisma";
-import { getUser } from "@/src/lib/session";
+import { requireAdmin } from "@/src/lib/session";
 import { registerUser } from "@/src/lib/userlib";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 import { checkCode, deleteVerification } from "@/src/lib/emailVerification";
 import type { NextRequest } from "next/server";
 
-const mockGetUser = getUser as jest.Mock;
+const mockRequireAdmin = requireAdmin as jest.Mock;
 const mockRegisterUser = registerUser as jest.Mock;
 const mockVerify = verifyTurnstile as jest.Mock;
 const mockCheckCode = checkCode as jest.Mock;
@@ -54,7 +54,7 @@ describe("POST /api/auth/register captcha + email code", () => {
   });
 
   it("rejects a public sign-up when Turnstile fails, without registering", async () => {
-    mockGetUser.mockResolvedValue(null);
+    mockRequireAdmin.mockResolvedValue(null);
     mockVerify.mockResolvedValue({ success: false });
 
     const res = await POST(req(signup));
@@ -65,7 +65,7 @@ describe("POST /api/auth/register captcha + email code", () => {
   });
 
   it("rejects a direct API call with no token", async () => {
-    mockGetUser.mockResolvedValue(null);
+    mockRequireAdmin.mockResolvedValue(null);
     mockVerify.mockResolvedValue({ success: false });
 
     const res = await POST(req({ ...signup, recapcha: undefined }));
@@ -76,7 +76,7 @@ describe("POST /api/auth/register captcha + email code", () => {
   });
 
   it("registers when captcha and code pass, then uses up the code", async () => {
-    mockGetUser.mockResolvedValue({ role: "USER" });
+    mockRequireAdmin.mockResolvedValue(null);
     mockVerify.mockResolvedValue({ success: true });
 
     const res = await POST(req(signup));
@@ -98,7 +98,7 @@ describe("POST /api/auth/register captcha + email code", () => {
   ])(
     "rejects a sign-up whose email code is %s, without registering",
     async (reason, message) => {
-      mockGetUser.mockResolvedValue(null);
+      mockRequireAdmin.mockResolvedValue(null);
       mockVerify.mockResolvedValue({ success: true });
       mockCheckCode.mockResolvedValue({ ok: false, reason });
 
@@ -112,7 +112,7 @@ describe("POST /api/auth/register captcha + email code", () => {
   );
 
   it("keeps the code when registration fails, so the user can retry", async () => {
-    mockGetUser.mockResolvedValue(null);
+    mockRequireAdmin.mockResolvedValue(null);
     mockVerify.mockResolvedValue({ success: true });
     mockRegisterUser.mockResolvedValue({ success: false, message: "Weak" });
 
@@ -122,8 +122,8 @@ describe("POST /api/auth/register captcha + email code", () => {
     expect(mockDeleteVerification).not.toHaveBeenCalled();
   });
 
-  it("lets an admin create a user without a captcha or code", async () => {
-    mockGetUser.mockResolvedValue({ role: "ADMIN" });
+  it("lets a verified admin create a user without a captcha or code", async () => {
+    mockRequireAdmin.mockResolvedValue({ userId: 1, role: "ADMIN" });
 
     const res = await POST(req({ ...signup, recapcha: null, cid: undefined }));
 
@@ -140,21 +140,18 @@ describe("PUT /api/auth/register (admin user edit)", () => {
     mockUpdate.mockResolvedValue({});
   });
 
-  it.each([null, { role: "USER" }, { role: "EDITOR" }])(
-    "rejects a non-admin caller (%p) without touching the database",
-    async (session) => {
-      mockGetUser.mockResolvedValue(session);
+  it("rejects callers that fail requireAdmin without touching the database", async () => {
+    mockRequireAdmin.mockResolvedValue(null);
 
-      const res = await PUT(req({ id: 1, role: "ADMIN" }));
+    const res = await PUT(req({ id: 1, role: "ADMIN" }));
 
-      expect(res.status).toBe(403);
-      expect(mockFindUnique).not.toHaveBeenCalled();
-      expect(mockUpdate).not.toHaveBeenCalled();
-    },
-  );
+    expect(res.status).toBe(403);
+    expect(mockFindUnique).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
 
   it("only writes the editable fields", async () => {
-    mockGetUser.mockResolvedValue({ role: "ADMIN" });
+    mockRequireAdmin.mockResolvedValue({ userId: 1, role: "ADMIN" });
     mockFindUnique.mockResolvedValue({ role: "USER" });
 
     const res = await PUT(
@@ -186,7 +183,7 @@ describe("PUT /api/auth/register (admin user edit)", () => {
   });
 
   it("does not change an existing admin's role", async () => {
-    mockGetUser.mockResolvedValue({ role: "ADMIN" });
+    mockRequireAdmin.mockResolvedValue({ userId: 1, role: "ADMIN" });
     mockFindUnique.mockResolvedValue({ role: "ADMIN" });
 
     await PUT(req({ id: 2, firstname: "Boss", role: "USER" }));
@@ -198,7 +195,7 @@ describe("PUT /api/auth/register (admin user edit)", () => {
   });
 
   it("ignores an invalid role value", async () => {
-    mockGetUser.mockResolvedValue({ role: "ADMIN" });
+    mockRequireAdmin.mockResolvedValue({ userId: 1, role: "ADMIN" });
     mockFindUnique.mockResolvedValue({ role: "USER" });
 
     await PUT(req({ id: 3, role: "SUPERUSER" }));
@@ -209,7 +206,7 @@ describe("PUT /api/auth/register (admin user edit)", () => {
   it.each([undefined, "abc", 0, -1, 1.5])(
     "rejects an invalid id (%p)",
     async (id) => {
-      mockGetUser.mockResolvedValue({ role: "ADMIN" });
+      mockRequireAdmin.mockResolvedValue({ userId: 1, role: "ADMIN" });
 
       const res = await PUT(req({ id, firstname: "x" }));
 
@@ -219,7 +216,7 @@ describe("PUT /api/auth/register (admin user edit)", () => {
   );
 
   it("returns 404 for an unknown user", async () => {
-    mockGetUser.mockResolvedValue({ role: "ADMIN" });
+    mockRequireAdmin.mockResolvedValue({ userId: 1, role: "ADMIN" });
     mockFindUnique.mockResolvedValue(null);
 
     const res = await PUT(req({ id: 99, firstname: "x" }));

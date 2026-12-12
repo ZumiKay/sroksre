@@ -9,6 +9,7 @@ import {
 } from "@/src/lib/utilities";
 import dayjs from "dayjs";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import type { Prisma as PrismaTypes } from "@/prisma/generated/prisma/client";
 import { categorytype } from "../categories/route";
 import {
@@ -18,6 +19,10 @@ import {
 import { Promotion, PromotionProduct } from "../../product/data-fetching";
 
 export async function POST(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const promodata: PromotionState = await request.json();
 
@@ -101,6 +106,10 @@ interface extendedPromotionState extends PromotionState {
   pid?: number;
 }
 export async function PUT(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const updatedata: extendedPromotionState = await request.json();
 
@@ -261,6 +270,10 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const { id } = await request.json();
 
@@ -324,6 +337,10 @@ interface customparamPromotion {
 }
 
 export async function GET(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   await syncExpiredPromotions();
   try {
     const URL = request.url.toString();

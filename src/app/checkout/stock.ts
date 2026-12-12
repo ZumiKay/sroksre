@@ -16,7 +16,8 @@ import {
 
 const ORDER_ID_PATTERN = /^[A-Za-z0-9_-]{6,64}$/;
 
-export const isValidOrderId = (id?: string) => !!id && ORDER_ID_PATTERN.test(id);
+export const isValidOrderId = (id?: string) =>
+  !!id && ORDER_ID_PATTERN.test(id);
 
 export const isCheckoutSessionExpired = (
   createdAt: Date,
@@ -30,7 +31,6 @@ export const isCheckoutSessionExpired = (
 // ─── Stock hold / release helpers ────────────────────────────────────────────
 
 export type StockableItem = {
-  /** Orderproduct id; needed to record which stock entries were held */
   id?: number;
   quantity: number;
   details?: unknown;
@@ -43,11 +43,6 @@ export type StockableItem = {
   };
 };
 
-/**
- * Old-style adjustments: normal stock, and the release of variant holds made
- * before allocations were recorded (those decremented every combination of
- * the product, so they are restored the same way).
- */
 export function buildStockAdjustments(
   items: StockableItem[],
   direction: "decrement" | "increment",
@@ -113,7 +108,9 @@ export async function holdStock(items: StockableItem[]) {
 
       if (stocktype === StockTypeEnum.normal) {
         await tx.products.updateMany({
-          where: { AND: [{ id: productId }, { stock: { gte: item.quantity } }] },
+          where: {
+            AND: [{ id: productId }, { stock: { gte: item.quantity } }],
+          },
           data: { stock: { decrement: item.quantity } },
         });
         continue;
@@ -140,10 +137,11 @@ export async function holdStock(items: StockableItem[]) {
           optional,
         ) ?? [];
       if (plan.length === 0) {
-        console.warn(
-          "[Stock] not enough matching stock to hold",
-          { orderproductId: item.id, productId, quantity: item.quantity },
-        );
+        console.warn("[Stock] not enough matching stock to hold", {
+          orderproductId: item.id,
+          productId,
+          quantity: item.quantity,
+        });
       }
 
       const held: StockAllocation[] = [];

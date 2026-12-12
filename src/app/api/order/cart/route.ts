@@ -59,42 +59,145 @@ const buildFinalCartPrice = (
   };
 };
 
+const roundCurrency = (amount: number) => parseFloat(amount.toFixed(2));
+
 export async function PUT(req: NextRequest) {
   try {
     const user = await getUser();
-    if (!user) {
+    if (!user?.userId) {
       return Response.json({}, { status: 401 });
     }
 
-    const { id, qty } = await req.json();
+    const body = await req.json().catch(() => null);
+    const { id, qty } = body ?? {};
+    if (
+      typeof id !== "number" ||
+      !Number.isInteger(id) ||
+      id <= 0 ||
+      typeof qty !== "number" ||
+      !Number.isInteger(qty) ||
+      qty <= 0
+    ) {
+      return Response.json(
+        { message: "Invalid cart item or quantity" },
+        { status: 400 },
+      );
+    }
 
-    const cartItem = await Prisma.orderproduct.findUnique({
-      where: { id },
-      select: { orderId: true },
+    const cartItem = await Prisma.orderproduct.findFirst({
+      where: {
+        id,
+        user_id: user.userId,
+        status: Allstatus.incart,
+      },
+      select: {
+        id: true,
+        orderId: true,
+        details: true,
+        order: {
+          select: {
+            id: true,
+            status: true,
+            price: true,
+          },
+        },
+        product: {
+          select: {
+            stocktype: true,
+            stock: true,
+            Stock: {
+              orderBy: { id: "asc" },
+              select: {
+                id: true,
+                Stockvalue: {
+                  select: {
+                    variant_val: true,
+                    qty: true,
+                  },
+                },
+              },
+            },
+            Variant: {
+              orderBy: { id: "asc" },
+            },
+          },
+        },
+      },
     });
 
     if (!cartItem) {
       return Response.json({}, { status: 404 });
     }
 
-    await Prisma.orderproduct.update({
-      where: { id },
+    if (cartItem.order && cartItem.order.status !== Allstatus.unpaid) {
+      return Response.json(
+        { message: "Cart item cannot be modified" },
+        { status: 409 },
+      );
+    }
+
+    const detail = (
+      Array.isArray(cartItem.details) ? cartItem.details : []
+    ) as Productorderdetailtype[];
+
+    let maxqty =
+      cartItem.product.stocktype === "variant"
+        ? availableStockQuantity(
+            cartItem.product.Stock.flatMap(
+              (s) => s.Stockvalue as unknown as StockEntry[],
+            ),
+            splitSelectedValues(detail, cartItem.product.Variant).required,
+          )
+        : getmaxqtybaseStockType(
+            cartItem.product as unknown as ProductState,
+            detail.map((i) => i.value),
+          );
+
+    if (
+      maxqty === 0 &&
+      cartItem.product.stock === null &&
+      !cartItem.product.Stock?.length
+    ) {
+      maxqty = 1;
+    }
+
+    if (qty > maxqty) {
+      return Response.json(
+        { message: "Requested quantity exceeds available stock" },
+        { status: 400 },
+      );
+    }
+
+    const updated = await Prisma.orderproduct.updateMany({
+      where: {
+        id,
+        user_id: user.userId,
+        status: Allstatus.incart,
+      },
       data: { quantity: qty },
     });
 
-    //update Order Price
+    if (updated.count === 0) {
+      return Response.json({}, { status: 404 });
+    }
 
-    if (cartItem.orderId) {
+    // Update linked unpaid Order price while preserving shipping and variant extras
+    if (cartItem.orderId && cartItem.order?.status === Allstatus.unpaid) {
       const orderItems = await Prisma.orders.findUnique({
         where: { id: cartItem.orderId },
         select: {
+          price: true,
           Orderproduct: {
             select: {
               quantity: true,
+              details: true,
               product: {
                 select: {
                   price: true,
                   discount: true,
+                  Variant: {
+                    orderBy: { id: "asc" },
+                  },
                 },
               },
             },
@@ -106,8 +209,8 @@ export async function PUT(req: NextRequest) {
         return Response.json({}, { status: 404 });
       }
 
-      //Caculate Total Price
-      const totalprice = orderItems.Orderproduct.reduce((total, item) => {
+      let rawExtra = 0;
+      const rawSubtotal = orderItems.Orderproduct.reduce((total, item) => {
         const { quantity, product } = item;
         const { price, discount } = product;
 
@@ -116,19 +219,40 @@ export async function PUT(req: NextRequest) {
           discount: discount ? discount : undefined,
         });
 
-        const caculatedPrice = discount
+        const unitPrice = discount
           ? (productPrice.discount?.newprice ?? 0)
           : price;
-        return total + caculatedPrice * quantity;
+
+        const itemDetail = (
+          Array.isArray(item.details) ? item.details : []
+        ) as Productorderdetailtype[];
+        const itemExtra = itemDetail.reduce((sum, d) => {
+          const variant = product.Variant?.find((v) => v.id === d.variant_id);
+          if (!variant) return sum;
+          const variantDetail = getVariantDetail({
+            val: d.value,
+            productvariant: variant as Varianttype,
+          });
+          return sum + (variantDetail?.price ?? 0);
+        }, 0);
+
+        rawExtra += itemExtra * quantity;
+        return total + unitPrice * quantity;
       }, 0);
 
+      const existingPrice = orderItems.price as Partial<totalpricetype> | null;
+      const shipping = existingPrice?.shipping ?? 0;
+      const subtotal = roundCurrency(rawSubtotal);
+      const extra = rawExtra > 0 ? roundCurrency(rawExtra) : 0;
       const orderPrice: totalpricetype = {
-        subtotal: totalprice,
-        total: totalprice,
+        subtotal,
+        ...(extra > 0 ? { extra } : {}),
+        ...(existingPrice?.shipping !== undefined ? { shipping } : {}),
+        total: roundCurrency(subtotal + extra + shipping),
       };
 
-      await Prisma.orders.update({
-        where: { id: cartItem.orderId },
+      await Prisma.orders.updateMany({
+        where: { id: cartItem.orderId, status: Allstatus.unpaid },
         data: { price: orderPrice as unknown as JsonObject },
       });
     }
@@ -307,42 +431,65 @@ export async function GET(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { id } = await req.json();
     const user = await getUser();
 
-    if (!user) {
+    if (!user?.userId) {
       return Response.json({}, { status: 401 });
     }
 
-    const order = await Prisma.orderproduct.findUnique({
+    const body = await req.json().catch(() => null);
+    const { id } = body ?? {};
+    if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
+      return Response.json({ message: "Invalid cart item" }, { status: 400 });
+    }
+
+    const cartItem = await Prisma.orderproduct.findFirst({
       where: {
         id,
+        user_id: user.userId,
+        status: Allstatus.incart,
       },
       select: {
-        order: { select: { id: true } },
-        details: true,
-        quantity: true,
-        product: {
-          select: {
-            stocktype: true,
-            stock: true,
-          },
-        },
+        id: true,
+        order: { select: { id: true, status: true } },
       },
     });
 
-    if (order && order.order) {
-      const orderItem = await Prisma.orderproduct.findMany({
-        where: {
-          AND: [{ orderId: order.order.id }, { user_id: user.userId }],
-        },
-      });
-      if (orderItem.length === 1) {
-        await Prisma.orders.delete({ where: { id: order.order.id } });
-      }
+    if (!cartItem) {
+      return Response.json({}, { status: 404 });
     }
 
-    await Prisma.orderproduct.delete({ where: { id } });
+    if (cartItem.order && cartItem.order.status !== Allstatus.unpaid) {
+      return Response.json(
+        { message: "Cannot delete item from a finalized order" },
+        { status: 409 },
+      );
+    }
+
+    const deleted = await Prisma.orderproduct.deleteMany({
+      where: {
+        id,
+        user_id: user.userId,
+        status: Allstatus.incart,
+      },
+    });
+
+    if (deleted.count === 0) {
+      return Response.json({}, { status: 404 });
+    }
+
+    if (cartItem.order?.status === Allstatus.unpaid) {
+      const remaining = await Prisma.orderproduct.count({
+        where: {
+          orderId: cartItem.order.id,
+        },
+      });
+      if (remaining === 0) {
+        await Prisma.orders.deleteMany({
+          where: { id: cartItem.order.id, status: Allstatus.unpaid },
+        });
+      }
+    }
 
     return Response.json({ message: "Delete Successfully" }, { status: 200 });
   } catch (error) {

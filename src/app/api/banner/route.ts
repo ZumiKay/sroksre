@@ -1,5 +1,6 @@
 import { BannerState } from "@/src/types/productAction.type";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import {
   DeleteImageFromStorage,
   calculatePagination,
@@ -8,6 +9,10 @@ import {
 import { NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const data: BannerState = await request.json();
 
@@ -44,6 +49,10 @@ interface Updatebannerprops extends BannerState {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const updatedata: Updatebannerprops = await request.json();
 
@@ -96,6 +105,10 @@ export async function PUT(request: NextRequest) {
   }
 }
 export async function DELETE(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const { id } = await request.json();
 
@@ -166,6 +179,10 @@ const getBannerData = async (id: Array<number>, model: NamedModel) => {
   return data.map((i) => ({ value: i.id, label: i.name }));
 };
 export async function GET(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const params = request.url.toString();
   const param: {
     limit?: number;

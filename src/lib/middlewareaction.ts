@@ -3,22 +3,23 @@ import { Role } from "@/prisma/generated/prisma/enums";
 export type methodtype = "POST" | "PUT" | "GET" | "DELETE";
 
 const allAdminRoute: Map<string, methodtype[]> = new Map([
-  ["/products/crud", ["POST", "PUT", "DELETE"]],
-  ["/banner", ["POST", "PUT", "DELETE"]],
+  ["/auth/register", ["PUT"]],
+  ["/products/crud", ["GET", "POST", "PUT", "DELETE"]],
+  ["/banner", ["GET", "POST", "PUT", "DELETE"]],
   ["/image", ["DELETE"]],
   ["/categories", ["POST", "PUT", "DELETE"]],
   ["/users", ["GET", "DELETE", "POST", "PUT"]],
   ["/products", ["POST", "PUT", "DELETE"]],
   ["/products/cover", ["POST", "PUT", "DELETE", "GET"]],
+  ["/products/variant", ["POST", "PUT", "DELETE"]],
   ["/products/variant/template", ["POST", "PUT", "GET", "DELETE"]],
   ["/promotion", ["POST", "PUT", "DELETE", "GET"]],
+  ["/promotion/check", ["PUT"]],
   ["/policy", ["POST", "PUT", "DELETE"]],
-  ["/users/notification", ["POST", "GET", "DELETE"]],
-  ["/order", ["POST", "PUT", "GET", "DELETE"]],
+  ["/users/notification", ["POST"]],
   ["/home/product", ["GET"]],
   ["/home/banner", ["GET"]],
   ["/home", ["POST", "PUT", "DELETE", "GET"]],
-  ["/users/logout", ["DELETE"]],
   ["/socket/token", ["GET"]],
 ]);
 
@@ -39,11 +40,11 @@ const allPublicRoute: Map<string, methodtype[]> = new Map([
 ]);
 
 const userRoute: Map<string, methodtype[]> = new Map([
-  ["/users/logout", ["DELETE"]],
-  ["/auth/users/info", ["GET", "DELETE"]],
+  ["/auth/sessions", ["GET", "DELETE"]],
   ["/policy", ["GET"]],
   ["/order", ["POST", "PUT", "GET", "DELETE"]],
-  ["/order/cart", ["POST", "GET", "DELETE"]],
+  ["/order/cart", ["POST", "PUT", "GET", "DELETE"]],
+  ["/session", ["GET", "POST"]],
   ["/users/info", ["GET", "DELETE"]],
   ["/users/notification", ["GET", "DELETE"]],
   ["/users/mfa", ["GET", "POST"]],
@@ -51,12 +52,17 @@ const userRoute: Map<string, methodtype[]> = new Map([
   ["/users/logout", ["DELETE"]],
 ]);
 
+const normalizeApiPath = (url: string): string => {
+  const trimmed = url.toLowerCase().replace(/\/+$/, "");
+  return trimmed || "/";
+};
+
 export const VerifyApiRoute = (
   url: string,
   method: methodtype,
   role: Role | null,
 ): { success: boolean } => {
-  const normalizedUrl = url.toLowerCase();
+  const normalizedUrl = normalizeApiPath(url);
 
   // Check public routes first (no auth required)
   const isPublicRoute = allPublicRoute.get(normalizedUrl)?.includes(method);
@@ -81,12 +87,12 @@ export const VerifyApiRoute = (
     return { success: role === Role.ADMIN };
   }
 
-  // Default: allow if not explicitly restricted
-  return { success: true };
+  // Default: fail closed for unlisted routes or methods
+  return { success: false };
 };
 
 export const isAdminOnlyRoute = (url: string, method: methodtype): boolean => {
-  const normalizedUrl = url.toLowerCase();
+  const normalizedUrl = normalizeApiPath(url);
   if (allPublicRoute.get(normalizedUrl)?.includes(method)) return false;
   if (userRoute.get(normalizedUrl)?.includes(method)) return false;
   return !!allAdminRoute.get(normalizedUrl)?.includes(method);

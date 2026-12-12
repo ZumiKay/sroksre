@@ -198,15 +198,22 @@ describe("getOrderPageAccess", () => {
 });
 
 describe("isAdminOnlyRoute", () => {
-  it("flags admin-only routes", () => {
+  it("flags admin-only routes including trailing slashes", () => {
     expect(isAdminOnlyRoute("/users", "DELETE")).toBe(true);
     expect(isAdminOnlyRoute("/products/crud", "POST")).toBe(true);
+    expect(isAdminOnlyRoute("/products/crud", "GET")).toBe(true);
+    expect(isAdminOnlyRoute("/products/variant", "POST")).toBe(true);
+    expect(isAdminOnlyRoute("/promotion/check", "PUT")).toBe(true);
+    expect(isAdminOnlyRoute("/banner/", "DELETE")).toBe(true);
+    expect(isAdminOnlyRoute("/auth/register", "PUT")).toBe(true);
   });
 
   it("does not flag public, user or unlisted routes", () => {
     expect(isAdminOnlyRoute("/products", "GET")).toBe(false);
     expect(isAdminOnlyRoute("/order", "GET")).toBe(false);
-    expect(isAdminOnlyRoute("/promotion/check", "PUT")).toBe(false);
+    expect(isAdminOnlyRoute("/order/cart", "PUT")).toBe(false);
+    expect(isAdminOnlyRoute("/auth/register", "POST")).toBe(false);
+    expect(isAdminOnlyRoute("/unlisted/route", "PUT")).toBe(false);
   });
 });
 

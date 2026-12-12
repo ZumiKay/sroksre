@@ -112,17 +112,27 @@ const expireUnpaidOrderIfNeeded = async (order: {
 };
 
 export async function getAddress(orderid?: string) {
-  const user = await getUser();
-
-  const address = await Prisma.address.findMany({
-    where: { userId: user?.userId },
+  const user = await getUser({
+    user: {
+      select: {
+        buyer_id: true,
+      },
+    },
   });
 
-  let selectedaddress;
+  if (!user?.userId || !user.user?.buyer_id) {
+    return { address: [], selectedaddress: null };
+  }
 
-  if (orderid) {
+  const address = await Prisma.address.findMany({
+    where: { userId: user.userId },
+  });
+
+  let selectedaddress = null;
+
+  if (orderid && isValidOrderId(orderid)) {
     selectedaddress = await Prisma.orders.findUnique({
-      where: { id: orderid },
+      where: { id: orderid, buyer_id: user.user.buyer_id },
       select: { shipping_id: true, shipping: true },
     });
   }
@@ -131,8 +141,24 @@ export async function getAddress(orderid?: string) {
 }
 
 export async function getOrderAddress(orderId: string) {
+  if (!isValidOrderId(orderId)) {
+    return null;
+  }
+
+  const user = await getUser({
+    user: {
+      select: {
+        buyer_id: true,
+      },
+    },
+  });
+
+  if (!user?.user?.buyer_id) {
+    return null;
+  }
+
   const address = await Prisma.orders.findUnique({
-    where: { id: orderId },
+    where: { id: orderId, buyer_id: user.user.buyer_id },
     select: { shipping_id: true, shipping: true },
   });
 
@@ -377,9 +403,21 @@ export async function terminateCheckoutSession(
     return { success: false };
   }
 
+  const user = await getUser({
+    user: {
+      select: {
+        buyer_id: true,
+      },
+    },
+  });
+
+  if (!user?.user?.buyer_id) {
+    return { success: false, message: "Unauthorized" };
+  }
+
   try {
     const order = await Prisma.orders.findUnique({
-      where: { id: orderId },
+      where: { id: orderId, buyer_id: user.user.buyer_id },
       select: { id: true, status: true },
     });
 
@@ -450,8 +488,27 @@ export async function checkOrder(id: string) {
 export async function getOrderProduct(
   orderId: string,
 ): Promise<Returntype<Array<Orderproduct>>> {
+  if (!isValidOrderId(orderId)) {
+    return { success: false, message: "Invalid order" };
+  }
+
+  const user = await getUser({
+    user: {
+      select: {
+        buyer_id: true,
+      },
+    },
+  });
+
+  if (!user?.user?.buyer_id) {
+    return { success: false, message: "Unauthorized" };
+  }
+
   const getProduct = await Prisma.orderproduct.findMany({
-    where: { orderId },
+    where: {
+      orderId,
+      order: { buyer_id: user.user.buyer_id },
+    },
     include: {
       product: {
         select: {

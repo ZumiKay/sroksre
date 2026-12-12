@@ -1,11 +1,17 @@
-"use server";
-
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { VariantSectionType } from "@/src/types/product.type";
 import { NextResponse } from "next/server";
 
 // POST - Create variant section
 export async function POST(req: Request) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const data = (await req.json()) as unknown as VariantSectionType;
 
@@ -101,6 +107,13 @@ export async function POST(req: Request) {
 
 // PUT - Update variant section
 export async function PUT(req: Request) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const data = (await req.json()) as unknown as VariantSectionType & {
       id: number;
@@ -217,6 +230,13 @@ export async function PUT(req: Request) {
 
 // DELETE - Delete variant section
 export async function DELETE(req: Request) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");

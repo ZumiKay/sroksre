@@ -1,13 +1,57 @@
 import type { InputJsonValue } from "@/prisma/generated/prisma/internal/prismaNamespace";
 import {
+  Allstatus,
   OrderInfoParamTyType,
   ShippingTypeEnum,
   totalpricetype,
 } from "@/src/types/order.type";
+import { VariantValueObjType } from "@/src/types/product.type";
 import Prisma from "@/src/lib/prisma";
 import { calculateDiscountProductPrice } from "@/src/lib/utilities";
 import { NextRequest } from "next/server";
 import { getUser } from "@/src/lib/session";
+
+const roundCurrency = (amount: number) => parseFloat(amount.toFixed(2));
+
+const computeVariantExtra = (
+  details: unknown,
+  variants:
+    | Array<{
+        id: number;
+        price: number | null;
+        option_value: unknown;
+      }>
+    | undefined,
+): number => {
+  const detail = (Array.isArray(details) ? details : []) as Array<{
+    variant_id: number;
+    value: string;
+  }>;
+  let extra = 0;
+
+  for (const d of detail) {
+    const variant = variants?.find((v) => v.id === d.variant_id);
+    if (!variant) continue;
+    const variantPrice = variant.price
+      ? parseFloat(variant.price.toString())
+      : 0;
+    if (variantPrice > 0) {
+      extra += variantPrice;
+      continue;
+    }
+    const opts = (variant.option_value ?? []) as Array<
+      string | VariantValueObjType
+    >;
+    const opt = opts.find((o) =>
+      typeof o === "string" ? o === d.value : o.val === d.value,
+    );
+    if (opt && typeof opt !== "string" && opt.price) {
+      extra += parseFloat(opt.price.toString());
+    }
+  }
+
+  return extra;
+};
 
 export async function GET(req: NextRequest) {
   const ty = req.nextUrl.searchParams.get("ty") as OrderInfoParamTyType | null;
@@ -22,7 +66,7 @@ export async function GET(req: NextRequest) {
         },
       },
     });
-    if (!isUser)
+    if (!isUser?.userId || !isUser.user?.buyer_id)
       return Response.json({ message: "Unauthenticated" }, { status: 401 });
 
     if (ty === "shipping") {
@@ -32,7 +76,7 @@ export async function GET(req: NextRequest) {
         Prisma.address.findMany({ where: { userId: isUser.userId } }),
         orderid
           ? Prisma.orders.findUnique({
-              where: { id: orderid },
+              where: { id: orderid, buyer_id: isUser.user.buyer_id },
               select: { shipping: true },
             })
           : Promise.resolve(null),
@@ -58,27 +102,40 @@ export async function GET(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const { id, ty, addressId } = await req.json();
-    if (!id) {
-      return Response.json({}, { status: 403 });
-    }
-
     const isUser = await getUser({ user: { select: { buyer_id: true } } });
-    if (!isUser) {
+    if (!isUser?.userId || !isUser.user?.buyer_id) {
       return Response.json({ message: "Unauthenticated" }, { status: 401 });
     }
 
+    const body = await req.json().catch(() => null);
+    const { id, ty, addressId } = body ?? {};
+    if (typeof id !== "string" || !id.trim()) {
+      return Response.json({ message: "Invalid order ID" }, { status: 400 });
+    }
+    if (ty !== "setShipping" && ty !== "removeAddress") {
+      return Response.json({ message: "Invalid update type" }, { status: 400 });
+    }
+
     const order = await Prisma.orders.findUnique({
-      where: { id },
+      where: { id, buyer_id: isUser.user.buyer_id },
       select: {
+        status: true,
         price: true,
         Orderproduct: {
           select: {
             quantity: true,
+            details: true,
             product: {
               select: {
                 price: true,
                 discount: true,
+                Variant: {
+                  select: {
+                    id: true,
+                    price: true,
+                    option_value: true,
+                  },
+                },
               },
             },
           },
@@ -90,8 +147,19 @@ export async function PUT(req: NextRequest) {
       return Response.json({}, { status: 404 });
     }
 
+    if (order.status !== Allstatus.unpaid) {
+      return Response.json(
+        { message: "Order cannot be modified" },
+        { status: 409 },
+      );
+    }
+
     if (ty === "setShipping") {
-      if (!addressId || typeof addressId !== "number" || addressId <= 0) {
+      if (
+        typeof addressId !== "number" ||
+        !Number.isInteger(addressId) ||
+        addressId <= 0
+      ) {
         return Response.json({ message: "Invalid addressId" }, { status: 400 });
       }
 
@@ -107,43 +175,71 @@ export async function PUT(req: NextRequest) {
         );
       }
 
-      await Prisma.orders.update({
-        where: { id },
+      const updated = await Prisma.orders.updateMany({
+        where: {
+          id,
+          buyer_id: isUser.user.buyer_id,
+          status: Allstatus.unpaid,
+        },
         data: { shipping_id: addressId },
       });
+
+      if (updated.count === 0) {
+        return Response.json(
+          { message: "Order cannot be modified" },
+          { status: 409 },
+        );
+      }
 
       return Response.json({}, { status: 200 });
     }
 
-    if (ty === "removeAddress") {
-      const updatedTotalPrice = order.Orderproduct.reduce((total, item) => {
-        const { price, discount } = item.product;
+    let rawExtra = 0;
+    const rawSubtotal = order.Orderproduct.reduce((total, item) => {
+      const { price, discount } = item.product;
 
-        const calculatedPrice = calculateDiscountProductPrice({
-          price,
-          discount: discount ? discount : undefined,
-        });
-
-        const estimatedprice = calculatedPrice.discount
-          ? calculatedPrice.discount.newprice
-          : calculatedPrice.price;
-
-        return total + (estimatedprice ?? 0) * item.quantity;
-      }, 0);
-      const updateprice: totalpricetype = {
-        total: updatedTotalPrice,
-        subtotal: updatedTotalPrice,
-        shipping: 0,
-      };
-
-      await Prisma.orders.update({
-        where: { id },
-        data: {
-          price: updateprice as unknown as InputJsonValue,
-          shippingtype: ShippingTypeEnum.pickup,
-          shipping_id: null,
-        },
+      const calculatedPrice = calculateDiscountProductPrice({
+        price,
+        discount: discount ? discount : undefined,
       });
+
+      const estimatedprice = calculatedPrice.discount
+        ? calculatedPrice.discount.newprice
+        : calculatedPrice.price;
+
+      rawExtra +=
+        computeVariantExtra(item.details, item.product.Variant) * item.quantity;
+
+      return total + (estimatedprice ?? 0) * item.quantity;
+    }, 0);
+
+    const subtotal = roundCurrency(rawSubtotal);
+    const extra = rawExtra > 0 ? roundCurrency(rawExtra) : 0;
+    const updateprice: totalpricetype = {
+      subtotal,
+      ...(extra > 0 ? { extra } : {}),
+      shipping: 0,
+      total: roundCurrency(subtotal + extra),
+    };
+
+    const updated = await Prisma.orders.updateMany({
+      where: {
+        id,
+        buyer_id: isUser.user.buyer_id,
+        status: Allstatus.unpaid,
+      },
+      data: {
+        price: updateprice as unknown as InputJsonValue,
+        shippingtype: ShippingTypeEnum.pickup,
+        shipping_id: null,
+      },
+    });
+
+    if (updated.count === 0) {
+      return Response.json(
+        { message: "Order cannot be modified" },
+        { status: 409 },
+      );
     }
 
     return Response.json({}, { status: 200 });

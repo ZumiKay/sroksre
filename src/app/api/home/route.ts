@@ -1,4 +1,5 @@
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { NextRequest } from "next/server";
 import { extractQueryParams } from "../banner/route";
 import {
@@ -233,6 +234,10 @@ export function formatContainer(result: formatContainerType) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const url = request.url.toString();
   const { ty, id } = extractQueryParams(url) as Paramtype;
 
@@ -274,6 +279,13 @@ interface editrequest extends Containertype {
 }
 
 export async function PUT(req: Request) {
+  if (!(await requireAdmin())) {
+    return Response.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   const data = (await req.json()) as editrequest;
   const id = data.id;
 
@@ -514,6 +526,10 @@ export async function PUT(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const data: { id?: string[] } = await req.json();
 

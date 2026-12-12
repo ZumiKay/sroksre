@@ -1,7 +1,7 @@
 import Prisma from "@/src/lib/prisma";
 import { Role, VerificationPurpose } from "@/prisma/generated/prisma/enums";
 import { registerUser, type RegisterUser } from "@/src/lib/userlib";
-import { getUser } from "@/src/lib/session";
+import { requireAdmin } from "@/src/lib/session";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 import {
   CHECK_FAILURE_MESSAGE,
@@ -15,11 +15,11 @@ export async function POST(req: NextRequest) {
     await req.json();
 
   // Public sign-ups must pass Turnstile and prove they own the email with
-  // the code from /api/users/vfy. Admins creating users from the dashboard
-  // have neither, so they skip both.
+  // the code from /api/users/vfy. Verified admins creating users from the
+  // dashboard have neither, so they skip both.
   let verificationId: number | null = null;
-  const session = await getUser();
-  if (session?.role !== "ADMIN") {
+  const admin = await requireAdmin();
+  if (!admin) {
     const captcha = await verifyTurnstile(userdata?.recapcha);
     if (!captcha.success) {
       return Response.json(
@@ -51,13 +51,17 @@ export async function POST(req: NextRequest) {
   return Response.json({ message: "Registered" }, { status: 200 });
 }
 // Fields an admin may edit from the user management modal.
-const EDITABLE_TEXT_FIELDS = ["firstname", "lastname", "email", "phonenumber"] as const;
+const EDITABLE_TEXT_FIELDS = [
+  "firstname",
+  "lastname",
+  "email",
+  "phonenumber",
+] as const;
 const NULLABLE_FIELDS = new Set(["lastname", "phonenumber"]);
 
 export async function PUT(request: NextRequest) {
-  // /api/auth/* skips the proxy's role checks, so enforce admin here.
-  const session = await getUser();
-  if (session?.role !== "ADMIN") {
+  // Enforce live DB admin role and 2FA (when ADMIN_MFA_REQUIRED=true).
+  if (!(await requireAdmin())) {
     return Response.json({ message: "Unauthorized" }, { status: 403 });
   }
 
