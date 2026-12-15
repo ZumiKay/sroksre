@@ -205,11 +205,12 @@ export async function GET(request: NextRequest) {
         },
       },
     });
-    const itemperpage = param.limit ?? 0;
+    const itemperpage =
+      param.limit && param.limit > 0 ? Math.min(param.limit, 100) : 10;
     const { startIndex, endIndex } = calculatePagination(
       total,
-      param.limit as number,
-      param.p as number,
+      itemperpage,
+      param.p && param.p > 0 ? param.p : 1,
     );
 
     let result: BannerState | undefined = undefined;

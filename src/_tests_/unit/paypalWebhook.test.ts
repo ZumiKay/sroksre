@@ -10,15 +10,20 @@ jest.mock("@/src/lib/paypal", () => ({
 jest.mock("@/src/app/checkout/payment", () => ({
   settlePaypalPayment: jest.fn(),
 }));
+jest.mock("@/src/lib/notification", () => ({
+  SaveNotification: jest.fn().mockResolvedValue({ success: true }),
+}));
 
 import { POST } from "@/src/app/api/paypal/webhook/route";
 import Prisma from "@/src/lib/prisma";
 import { verifyWebhookSignature } from "@/src/lib/paypal";
 import { settlePaypalPayment } from "@/src/app/checkout/payment";
+import { SaveNotification } from "@/src/lib/notification";
 import { Allstatus } from "@/src/types/order.type";
 
 const mockVerify = verifyWebhookSignature as jest.Mock;
 const mockSettle = settlePaypalPayment as jest.Mock;
+const mockSaveNotification = SaveNotification as jest.Mock;
 const mockFindUnique = Prisma.orders.findUnique as unknown as jest.Mock;
 
 const ORDER_ID = "SSC123456";
@@ -74,11 +79,39 @@ describe("POST /api/paypal/webhook", () => {
 
   it("acknowledges and ignores unrelated events", async () => {
     const res = await POST(
-      request({ event_type: "PAYMENT.CAPTURE.REFUNDED", resource: {} }),
+      request({ event_type: "BILLING.SUBSCRIPTION.CREATED", resource: {} }),
     );
 
     expect(res.status).toBe(200);
     expect(mockSettle).not.toHaveBeenCalled();
+    expect(mockSaveNotification).not.toHaveBeenCalled();
+  });
+
+  it("alerts admins on refund/dispute events without re-settling", async () => {
+    mockFindUnique.mockResolvedValue({
+      id: ORDER_ID,
+      status: Allstatus.paid,
+      paypalOrderId: PAYPAL_ID,
+    });
+
+    const res = await POST(
+      request({
+        id: "WH-REFUND",
+        event_type: "PAYMENT.CAPTURE.REFUNDED",
+        resource: {
+          id: "CAPTURE-1",
+          supplementary_data: { related_ids: { order_id: PAYPAL_ID } },
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockSettle).not.toHaveBeenCalled();
+    expect(mockSaveNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: expect.stringContaining("PAYMENT.CAPTURE.REFUNDED"),
+      }),
+    );
   });
 
   it("settles an approved order using the PayPal order ID", async () => {
@@ -87,7 +120,30 @@ describe("POST /api/paypal/webhook", () => {
     expect(res.status).toBe(200);
     expect(mockFindUnique).toHaveBeenCalledWith({
       where: { paypalOrderId: PAYPAL_ID },
-      select: { id: true, status: true },
+      select: { id: true, status: true, paypalOrderId: true },
+    });
+    expect(mockSettle).toHaveBeenCalledWith(ORDER_ID, PAYPAL_ID);
+  });
+
+  it("falls back to resource.custom_id when supplementary_data order_id is absent", async () => {
+    mockFindUnique.mockResolvedValue({
+      id: ORDER_ID,
+      status: Allstatus.unpaid,
+      paypalOrderId: PAYPAL_ID,
+    });
+
+    const res = await POST(
+      request({
+        id: "WH-CUSTOM",
+        event_type: "PAYMENT.CAPTURE.COMPLETED",
+        resource: { id: "CAPTURE-1", custom_id: ORDER_ID },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockFindUnique).toHaveBeenCalledWith({
+      where: { id: ORDER_ID },
+      select: { id: true, status: true, paypalOrderId: true },
     });
     expect(mockSettle).toHaveBeenCalledWith(ORDER_ID, PAYPAL_ID);
   });

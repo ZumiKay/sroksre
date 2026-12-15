@@ -9,6 +9,7 @@ import {
   deleteVerification,
 } from "@/src/lib/emailVerification";
 import { NextRequest } from "next/server";
+import { consumeRateLimit, getClientIp } from "@/src/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   const userdata: RegisterUser & { recapcha?: string; cid?: string } =
@@ -20,6 +21,18 @@ export async function POST(req: NextRequest) {
   let verificationId: number | null = null;
   const admin = await requireAdmin();
   if (!admin) {
+    const rl = await consumeRateLimit("register", getClientIp(req.headers), {
+      maxAttempts: 10,
+      windowMinutes: 15,
+    });
+    if (!rl.allowed) {
+      return Response.json(
+        {
+          message: `Too many registration attempts. Try again in ${rl.retryAfterMinutes ?? 15} minute(s).`,
+        },
+        { status: 429 },
+      );
+    }
     const captcha = await verifyTurnstile(userdata?.recapcha);
     if (!captcha.success) {
       return Response.json(

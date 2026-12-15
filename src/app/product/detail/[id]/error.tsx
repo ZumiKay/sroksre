@@ -21,10 +21,12 @@ export default function Error({
           d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
         />
       </svg>
-      <h2 className="text-2xl font-bold text-gray-800">Product Not Found</h2>
+      <h2 className="text-2xl font-bold text-gray-800">
+        Unable to Load Product
+      </h2>
       <p className="text-gray-600 text-center max-w-md">
-        We couldn&apos;t load this product. It may have been removed or doesn&apos;t
-        exist.
+        We couldn&apos;t load this product right now. Please try again or browse
+        other products.
       </p>
       <div className="flex gap-4">
         <button
@@ -34,7 +36,7 @@ export default function Error({
           Try Again
         </button>
         <a
-          href="/product"
+          href="/product?all=1"
           className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
         >
           Browse Products

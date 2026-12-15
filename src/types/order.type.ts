@@ -77,6 +77,11 @@ export interface totalpricetype {
   extra?: number;
   subtotal: number;
   total: number;
+  /** Exact server-quoted PayPal amount snapshotted when createPaypalOrder binds paypalOrderId. */
+  paypalAmount?: {
+    currency_code: string;
+    value: string;
+  };
 }
 
 export interface Ordertype {

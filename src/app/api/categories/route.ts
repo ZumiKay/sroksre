@@ -259,12 +259,11 @@ export async function GET(req: NextRequest) {
 
     return Response.json({ data: categories }, { status: 200 });
   } catch (error) {
-    console.log("Fetch Categories Error:", error);
+    console.error("Fetch Categories Error:", error);
 
     return Response.json(
       {
         message: "Error Occurred",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 },
     );

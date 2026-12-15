@@ -21,11 +21,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const resolvedSearchParams = await searchParams;
   const { p } = resolvedSearchParams;
-  const page = p ? parseInt(p.toString()) : undefined;
+  const parsedPage = p !== undefined ? Number.parseInt(p.toString(), 10) : undefined;
+  const page =
+    parsedPage !== undefined && Number.isInteger(parsedPage) && parsedPage >= 0
+      ? parsedPage
+      : undefined;
 
-  if (!page && page !== 0) {
+  if (page === undefined) {
     return {
-      title: "Policy And Privacy Information | SrokSre",
+      title: "Policy And Privacy Information",
       description:
         "Shipping Policy , Return Policy , FAQs , Frequently Ask Question",
     };
@@ -33,20 +37,18 @@ export async function generateMetadata({
 
   if (page === 0) {
     return {
-      title: "Frequent Ask Question | SrokSre",
+      title: "Frequently Asked Questions",
       description:
         "Question Frequent Asked By Custommer Through Our Email Or Contact",
     };
   }
-  let title = "";
 
   const policy = await Prisma.policy.findUnique({ where: { id: page } });
 
-  if (policy) {
-    title = `${policy.title} | SrokSre`;
-  }
-
-  return { title: title, description: "Policy in our online store" };
+  return {
+    title: policy ? policy.title : "Policy Not Found",
+    description: "Policy in our online store",
+  };
 }
 
 export default async function PrivacyandPolicy({
@@ -55,7 +57,14 @@ export default async function PrivacyandPolicy({
   searchParams: Promise<{ [key: string]: string | undefined }>;
 }) {
   const params = await searchParams;
-  const pageId = params?.p ? parseInt(params.p) : undefined;
+  let pageId: number | undefined;
+  if (params?.p !== undefined) {
+    const parsed = Number.parseInt(params.p, 10);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      return notFound();
+    }
+    pageId = parsed;
+  }
   const user = await getUser({ user: { select: { role: true } } });
 
   const allpolicy = await getAllPolicy();

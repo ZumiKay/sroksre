@@ -232,6 +232,7 @@ export async function PUT(req: NextRequest) {
         price: updateprice as unknown as InputJsonValue,
         shippingtype: ShippingTypeEnum.pickup,
         shipping_id: null,
+        paypalOrderId: null,
       },
     });
 

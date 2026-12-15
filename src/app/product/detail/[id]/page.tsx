@@ -1,4 +1,3 @@
-"use server";
 import { notFound } from "next/navigation";
 import { GetProductDetailById } from "./detail_action";
 import {
@@ -30,12 +29,20 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id: idString } = await params;
-  const id = parseInt(idString);
+  const id = Number.parseInt(idString, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    return { title: "Product Not Found" };
+  }
 
   const product = await Prisma.products.findUnique({
     where: { id },
     select: {
       name: true,
+      covers: {
+        take: 1,
+        orderBy: { id: "asc" },
+        select: { url: true },
+      },
       parentcateogries: {
         select: {
           name: true,
@@ -49,12 +56,13 @@ export async function generateMetadata({
     },
   });
 
-  if (!product) return { title: "" };
+  if (!product) return { title: "Product Not Found" };
   // The root layout's title template appends the store name
   const title = product.name;
   const description = `${product.name} ${
     product.parentcateogries?.name ?? ""
   } ${product.childcategories?.name ?? ""} at SrokSre online store`;
+  const coverUrl = product.covers?.[0]?.url;
 
   return {
     title,
@@ -63,6 +71,7 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
+      ...(coverUrl ? { images: [{ url: coverUrl }] } : {}),
     },
   };
 }
@@ -193,7 +202,7 @@ const ShowRelated = ({ data }: { data: Relatedproducttype[] }) => {
         <Link key={related.id} href={`/product/detail/${related.id}`}>
           <div className="w-full h-fit flex flex-col gap-y-2 items-center justify-center p-2 rounded-xl border border-gray-200 hover:border-gray-900 transition-colors duration-200 cursor-pointer">
             <Image
-              src={related.covers[0].url}
+              src={related.covers?.[0]?.url ?? "/Image/noimage.jpg"}
               alt={related.name}
               className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg"
               width={100}

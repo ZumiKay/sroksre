@@ -1,5 +1,3 @@
-"use server";
-
 import { notFound } from "next/navigation";
 import { PaginationSSR } from "../dashboard/order/OrderComponent";
 import {

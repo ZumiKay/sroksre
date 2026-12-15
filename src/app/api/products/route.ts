@@ -65,6 +65,10 @@ export async function GET(request: NextRequest) {
       pids: promotionIds,
     } = extractQueryParams(url) as unknown as paramsType;
 
+    const safeLimit =
+      typeof limit === "number" && Number.isFinite(limit) && limit > 0
+        ? Math.min(Math.floor(limit), 100)
+        : 10;
     const productId = promotionid ? parseInt(promotionid, 10) : undefined;
     // Picked promotion products to list first ("sel=1,2,3")
     const selectedIds = new URL(request.url).searchParams
@@ -76,7 +80,7 @@ export async function GET(request: NextRequest) {
     let response;
     if (ty === "all" || ty === "filter" || ty === "detail") {
       const allProduct = await GetAllProduct(
-        limit,
+        safeLimit,
         ty,
         page as number,
         q,

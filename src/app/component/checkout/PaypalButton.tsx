@@ -115,17 +115,7 @@ export function Paypalbutton({
 
     if (request.data.id) return request.data.id;
 
-    const details = request.data?.details ?? [];
-    if (process.env.NODE_ENV !== "production") {
-      console.error(
-        "[PayPal] createOrder details:",
-        JSON.stringify(details, null, 2),
-      );
-    }
-    const detail = details[0];
-    const msg = detail
-      ? `${detail.issue}: ${detail.description}${detail.field ? ` [field: ${detail.field}]` : ""} (${request.data.debug_id})`
-      : JSON.stringify(request.data);
+    const msg = "Unable to start PayPal payment, please try again.";
     errorToast(msg);
     throw new Error(msg);
   };

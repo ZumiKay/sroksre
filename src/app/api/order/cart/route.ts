@@ -23,6 +23,10 @@ import {
 } from "@/src/types/product.type";
 import { getVariantDetail } from "@/src/app/checkout/helper";
 import {
+  releaseHeldStockInTx,
+  type StockableItem,
+} from "@/src/app/checkout/stock";
+import {
   availableStockQuantity,
   splitSelectedValues,
   type StockEntry,
@@ -253,7 +257,10 @@ export async function PUT(req: NextRequest) {
 
       await Prisma.orders.updateMany({
         where: { id: cartItem.orderId, status: Allstatus.unpaid },
-        data: { price: orderPrice as unknown as JsonObject },
+        data: {
+          price: orderPrice as unknown as JsonObject,
+          paypalOrderId: null,
+        },
       });
     }
 
@@ -451,7 +458,17 @@ export async function DELETE(req: NextRequest) {
       },
       select: {
         id: true,
+        quantity: true,
+        stockAllocation: true,
         order: { select: { id: true, status: true } },
+        product: {
+          select: {
+            id: true,
+            stocktype: true,
+            stock: true,
+            Stock: { select: { Stockvalue: { select: { id: true } } } },
+          },
+        },
       },
     });
 
@@ -466,29 +483,47 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const deleted = await Prisma.orderproduct.deleteMany({
-      where: {
-        id,
-        user_id: user.userId,
-        status: Allstatus.incart,
-      },
-    });
-
-    if (deleted.count === 0) {
-      return Response.json({}, { status: 404 });
-    }
-
-    if (cartItem.order?.status === Allstatus.unpaid) {
-      const remaining = await Prisma.orderproduct.count({
+    const deleted = await Prisma.$transaction(async (tx) => {
+      const removed = await tx.orderproduct.deleteMany({
         where: {
-          orderId: cartItem.order.id,
+          id,
+          user_id: user.userId,
+          status: Allstatus.incart,
         },
       });
-      if (remaining === 0) {
-        await Prisma.orders.deleteMany({
-          where: { id: cartItem.order.id, status: Allstatus.unpaid },
-        });
+
+      if (removed.count === 0) {
+        return false;
       }
+
+      if (cartItem.order?.status === Allstatus.unpaid) {
+        // Release any stock held for this item on the unpaid checkout order.
+        // Omit `id` because the orderproduct row was already deleted above.
+        await releaseHeldStockInTx(tx, [
+          {
+            quantity: cartItem.quantity,
+            stockAllocation: cartItem.stockAllocation,
+            product: cartItem.product,
+          } as StockableItem,
+        ]);
+
+        const remaining = await tx.orderproduct.count({
+          where: {
+            orderId: cartItem.order.id,
+          },
+        });
+        if (remaining === 0) {
+          await tx.orders.deleteMany({
+            where: { id: cartItem.order.id, status: Allstatus.unpaid },
+          });
+        }
+      }
+
+      return true;
+    });
+
+    if (!deleted) {
+      return Response.json({}, { status: 404 });
     }
 
     return Response.json({ message: "Delete Successfully" }, { status: 200 });

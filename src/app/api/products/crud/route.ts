@@ -20,7 +20,8 @@ export async function POST(req: NextRequest) {
   if (created.success) {
     return Response.json({ data: { id: created.id } }, { status: 200 });
   } else {
-    return Response.json({ message: created.error }, { status: 500 });
+    console.error("CreateProduct failed:", created.error);
+    return Response.json({ message: "Failed to create product" }, { status: 500 });
   }
 }
 export async function PUT(req: NextRequest) {
@@ -31,14 +32,14 @@ export async function PUT(req: NextRequest) {
   const data: updateProductData = await req.json();
   const updated = await EditProduct(data);
   if (updated.success) {
-    console.dir({ updated }, { depth: null });
     return Response.json(
       { message: "Product Updated", data: updated },
       { status: 200 },
     );
   } else {
+    console.error("EditProduct failed:", updated.error);
     return Response.json(
-      { message: updated.error, ...updated },
+      { message: "Failed to update product" },
       { status: 500 },
     );
   }

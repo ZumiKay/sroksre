@@ -20,6 +20,7 @@ jest.mock("@/src/lib/prisma", () => ({
     orderproduct: {
       findFirst: jest.fn(),
       findMany: jest.fn(),
+      update: jest.fn(),
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
       count: jest.fn(),
@@ -92,6 +93,9 @@ const alice = { userId: 10, user: { buyer_id: "BUYER_ALICE" } };
 
 beforeEach(() => {
   jest.resetAllMocks();
+  (Prisma.$transaction as jest.Mock).mockImplementation(
+    (fn: (tx: typeof Prisma) => Promise<unknown>) => fn(Prisma),
+  );
 });
 
 describe("Checkout & Dashboard Server Action Ownership Guards", () => {
@@ -154,16 +158,20 @@ describe("Checkout & Dashboard Server Action Ownership Guards", () => {
       expect(db.orders.findUnique).not.toHaveBeenCalled();
     });
 
-    it("scopes order lookup to the authenticated buyer_id", async () => {
+    it("scopes order claim to the authenticated buyer_id", async () => {
       mockGetUser.mockResolvedValue(alice);
-      db.orders.findUnique.mockResolvedValue(null);
+      db.orders.updateMany.mockResolvedValue({ count: 0 });
 
       const res = await terminateCheckoutSession("SSC12345678");
 
       expect(res.success).toBe(false);
-      expect(db.orders.findUnique).toHaveBeenCalledWith({
-        where: { id: "SSC12345678", buyer_id: "BUYER_ALICE" },
-        select: { id: true, status: true },
+      expect(db.orders.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "SSC12345678",
+          status: Allstatus.unpaid,
+          buyer_id: "BUYER_ALICE",
+        },
+        data: { status: Allstatus.abandoned },
       });
     });
   });
@@ -441,21 +449,34 @@ describe("/api/order/cart IDOR & quantity validation", () => {
     expect(db.orderproduct.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("DELETE deletes owned Incart item and cleans up empty Unpaid order", async () => {
+  it("DELETE deletes owned Incart item, releases held stock, and cleans up empty Unpaid order", async () => {
     mockGetUser.mockResolvedValue(alice);
     db.orderproduct.findFirst.mockResolvedValue({
       id: 77,
+      quantity: 2,
+      stockAllocation: [{ id: 12, qty: 2 }],
       order: { id: "SSC12345678", status: Allstatus.unpaid },
+      product: {
+        id: 12,
+        stocktype: "stock",
+        stock: 3,
+        Stock: [],
+      },
     });
     db.orderproduct.deleteMany.mockResolvedValue({ count: 1 });
     db.orderproduct.count.mockResolvedValue(0);
     db.orders.deleteMany.mockResolvedValue({ count: 1 });
+    (Prisma.products.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
 
     const res = await cartDELETE(makeReq({ id: 77 }));
 
     expect(res.status).toBe(200);
     expect(db.orderproduct.deleteMany).toHaveBeenCalledWith({
       where: { id: 77, user_id: 10, status: Allstatus.incart },
+    });
+    expect(Prisma.products.updateMany).toHaveBeenCalledWith({
+      where: { id: 12 },
+      data: { stock: { increment: 2 } },
     });
     expect(db.orders.deleteMany).toHaveBeenCalledWith({
       where: { id: "SSC12345678", status: Allstatus.unpaid },

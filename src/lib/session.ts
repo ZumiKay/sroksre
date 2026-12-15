@@ -7,6 +7,8 @@ import { Usersessiontype } from "../types/user.type";
 import { hashToken } from "./userlib";
 import { UsersessionSelect } from "@/prisma/generated/prisma/models";
 import { isActiveAdminSession } from "./adminGuard";
+import { Allstatus } from "@/src/types/order.type";
+import { CART_ITEM_EXPIRY_MS } from "@/src/app/checkout/constants";
 
 /**
  * Returns the current session if the user is an admin right now, else null.
@@ -119,63 +121,45 @@ export async function getSessionData() {
 }
 
 /**
- * Fetch cart count server-side
+ * Fetch cart count server-side directly from Prisma
  * Used for initial render to avoid loading states
  */
 export async function getCartCount() {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session) return 0;
+    const user = await getUser();
+    if (!user?.userId) return 0;
 
-    const response = await fetch(
-      `${process.env.NEXTAUTH_URL}/api/order/cart?count=1`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        cache: "no-store", // Disable cache for real-time data
-        next: { revalidate: 0 }, // Alternative: set revalidation time
+    const cartExpiryCutoff = new Date(Date.now() - CART_ITEM_EXPIRY_MS);
+    return await Prisma.orderproduct.count({
+      where: {
+        user_id: user.userId,
+        status: Allstatus.incart,
+        createdAt: { gte: cartExpiryCutoff },
       },
-    );
-
-    if (!response.ok) return 0;
-    const data = await response.json();
-    return data.data || 0;
+    });
   } catch (error) {
-    console.log("Failed to fetch cart count:", error);
+    console.error("Failed to fetch cart count:", error);
     return 0;
   }
 }
 
 /**
- * Fetch notification count server-side for admins
+ * Fetch unread notification count server-side directly from Prisma
  * Used for initial render to avoid loading states
  */
 export async function getNotificationCount() {
   try {
-    const session = (await getServerSession(authOptions)) as {
-      user?: { role?: string };
-    } | null;
-    if (!session || session.user?.role !== "ADMIN") return 0;
+    const user = await getUser();
+    if (!user?.userId) return 0;
 
-    const response = await fetch(
-      `${process.env.NEXTAUTH_URL}/api/users/notification?ty=check`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-        next: { revalidate: 0 },
+    return await Prisma.notification.count({
+      where: {
+        userid: user.userId,
+        checked: false,
       },
-    );
-
-    if (!response.ok) return 0;
-    const data = await response.json();
-    return data.data?.length || 0;
+    });
   } catch (error) {
-    console.log("Failed to fetch notification count:", error);
+    console.error("Failed to fetch notification count:", error);
     return 0;
   }
 }

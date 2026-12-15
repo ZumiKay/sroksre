@@ -44,6 +44,9 @@ jest.mock("@/src/lib/notification", () => ({
 jest.mock("@/src/app/api/order/helper", () => ({
   generateInvoicePdf: jest.fn(),
 }));
+jest.mock("@/src/lib/promotion", () => ({
+  syncExpiredPromotions: jest.fn(),
+}));
 
 import { createOrder } from "@/src/app/checkout/action";
 import { getUser } from "@/src/lib/session";
@@ -70,6 +73,7 @@ const mockPrisma = Prisma as unknown as {
   };
   orderproduct: {
     findMany: jest.Mock;
+    update: jest.Mock;
     updateMany: jest.Mock;
   };
   products: {
@@ -90,6 +94,7 @@ mockPrisma.orders = {
 };
 mockPrisma.orderproduct = {
   findMany: jest.fn(),
+  update: jest.fn(),
   updateMany: jest.fn(),
 };
 mockPrisma.products = { updateMany: jest.fn() };
@@ -130,9 +135,14 @@ beforeEach(() => {
   mockPrisma.orders.findFirst.mockResolvedValue(null); // no existing unpaid order
   mockPrisma.orders.findUnique.mockResolvedValue(null); // generated ID is available
   mockPrisma.orders.create.mockResolvedValue({ id: DEFAULT_ORDER_ID });
+  mockPrisma.orders.updateMany.mockResolvedValue({ count: 1 });
   mockPrisma.orderproduct.findMany.mockResolvedValue([makeCartItem(1)]);
+  mockPrisma.orderproduct.update.mockResolvedValue({});
   mockPrisma.orderproduct.updateMany.mockResolvedValue({ count: 1 });
-  mockPrisma.$transaction.mockResolvedValue([]);
+  mockPrisma.products.updateMany.mockResolvedValue({ count: 1 });
+  mockPrisma.$transaction.mockImplementation(
+    (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
+  );
   mockGenerateRandomNumber.mockReturnValue("123456");
   mockEncrypt.mockReturnValue(DEFAULT_ENCRYPT);
   mockCalculateDiscount.mockReturnValue({ discount: { newprice: 8 } });
@@ -332,7 +342,7 @@ describe("createOrder", () => {
     it("does NOT hold stock again for items already linked to the existing order", async () => {
       await createOrder({ price: {} as never, incartProduct: [1] });
 
-      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.products.updateMany).not.toHaveBeenCalled();
     });
 
     it("holds stock only for items that are newly entering the session", async () => {
@@ -344,7 +354,7 @@ describe("createOrder", () => {
 
       await createOrder({ price: {} as never, incartProduct: [1, 2] });
 
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.products.updateMany).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -363,7 +373,9 @@ describe("createOrder", () => {
         .mockResolvedValueOnce([]) // release stock query (no products)
         .mockResolvedValueOnce([makeCartItem(1)]);
       mockPrisma.orders.update.mockResolvedValue({});
-      mockPrisma.orderproduct.updateMany.mockResolvedValue({ count: 0 });
+      mockPrisma.orderproduct.updateMany
+        .mockResolvedValueOnce({ count: 0 }) // mark expired orderproducts abandoned
+        .mockResolvedValueOnce({ count: 1 }); // claim new cart item
 
       const result = await createOrder({
         price: {} as never,
@@ -453,6 +465,31 @@ describe("createOrder", () => {
         }),
       );
     });
+
+    it("rounds floating-point subtotals and totals cleanly to 2 decimals", async () => {
+      const floatItem = makeCartItem(1, {
+        quantity: 3,
+        product: {
+          id: 101,
+          price: 0.1,
+          discount: null,
+          stocktype: StockTypeEnum.normal,
+          Stock: [],
+          Variant: [],
+        },
+      });
+      mockPrisma.orderproduct.findMany.mockResolvedValue([floatItem]);
+
+      await createOrder({ price: {} as never, incartProduct: [1] });
+
+      expect(mockPrisma.orders.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            price: { subtotal: 0.3, shipping: 0, total: 0.3 },
+          }),
+        }),
+      );
+    });
   });
 
   // ── Error handling ──────────────────────────────────────────────────────────
@@ -479,6 +516,32 @@ describe("createOrder", () => {
       });
 
       expect(result).toEqual({ success: false, message: "Error Occured" });
+    });
+
+    it("returns out-of-stock message and aborts checkout when normal stock is insufficient", async () => {
+      mockPrisma.products.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await createOrder({
+        price: {} as never,
+        incartProduct: [1],
+      });
+
+      expect(result).toEqual({
+        success: false,
+        message: "Some items in your cart are out of stock",
+      });
+    });
+
+    it("aborts without double-holding stock when another checkout already claimed the cart item", async () => {
+      mockPrisma.orderproduct.updateMany.mockResolvedValue({ count: 0 });
+
+      const result = await createOrder({
+        price: {} as never,
+        incartProduct: [1],
+      });
+
+      expect(result).toEqual({ success: false, message: "Error Occured" });
+      expect(mockPrisma.products.updateMany).not.toHaveBeenCalled();
     });
   });
 });

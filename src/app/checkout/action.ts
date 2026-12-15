@@ -23,8 +23,9 @@ import {
 import { shippingtype } from "../component/Modals/User";
 import { VariantValueObjType } from "@/src/types/product.type";
 import {
-  holdStock,
-  releaseHeldStock,
+  abandonUnpaidOrderAndReleaseStock,
+  holdStockInTx,
+  InsufficientStockError,
   isCheckoutSessionExpired,
   isValidOrderId,
   StockableItem,
@@ -34,7 +35,9 @@ import {
   createPaypalCheckoutOrder,
   type PaypalOrderResponse,
 } from "@/src/lib/paypal";
-import { buildPaypalPurchaseUnit, settlePaypalPayment } from "./payment";
+import { getPaypalOrderPricing, settlePaypalPayment } from "./payment";
+
+const roundCurrency = (amount: number) => parseFloat(amount.toFixed(2));
 
 export type Returntype<T = void, K = string> =
   | ([T] extends [void]
@@ -46,36 +49,6 @@ export type Returntype<T = void, K = string> =
       message?: K;
       status?: number;
     };
-
-/**
- * Hold stock for the given cart items (called at checkout start).
- */
-async function holdStockForItems(items: StockableItem[]) {
-  await holdStock(items);
-}
-
-/**
- * Release all stock holds for an order (called on session expiry).
- */
-async function releaseStock(orderId: string) {
-  const orderProducts = await Prisma.orderproduct.findMany({
-    where: { orderId },
-    select: {
-      id: true,
-      quantity: true,
-      stockAllocation: true,
-      product: {
-        select: {
-          id: true,
-          stocktype: true,
-          Stock: { select: { Stockvalue: { select: { id: true } } } },
-        },
-      },
-    },
-  });
-
-  await releaseHeldStock(orderProducts);
-}
 
 // Session expiration
 const expireUnpaidOrderIfNeeded = async (order: {
@@ -92,23 +65,13 @@ const expireUnpaidOrderIfNeeded = async (order: {
     return false;
   }
 
-  // Release held stock, then mark the order and all its items as abandoned.
-  await releaseStock(order.id);
-  await Promise.all([
-    Prisma.orders.update({
-      where: { id: order.id },
-      data: { status: Allstatus.abandoned },
-    }),
-    Prisma.orderproduct.updateMany({
-      where: {
-        orderId: order.id,
-        status: { in: [Allstatus.incart, Allstatus.unpaid] },
-      },
-      data: { status: Allstatus.abandoned },
-    }),
-  ]);
-  revalidatePath("/checkout");
-  return true;
+  const released = await abandonUnpaidOrderAndReleaseStock(order.id, {
+    unlinkToCart: false,
+  });
+  if (released) {
+    revalidatePath("/checkout");
+  }
+  return released;
 };
 
 export async function getAddress(orderid?: string) {
@@ -224,6 +187,7 @@ export async function createOrder(data: {
           price: true,
           discount: true,
           stocktype: true,
+          stock: true,
           Stock: { select: { Stockvalue: { select: { id: true } } } },
           Variant: {
             select: {
@@ -245,7 +209,7 @@ export async function createOrder(data: {
 
   let totalVariantExtra = 0;
 
-  const subtotal = cartItems.reduce((sum, item) => {
+  const rawSubtotal = cartItems.reduce((sum, item) => {
     const basePrice = item.product.discount
       ? (calculateDiscountProductPrice({
           price: item.product.price,
@@ -283,14 +247,14 @@ export async function createOrder(data: {
     totalVariantExtra += variantExtra * item.quantity;
     return sum + basePrice * item.quantity;
   }, 0);
+  const subtotal = roundCurrency(rawSubtotal);
   const pickupService = Shippingservice.find((s) => s.value === "Pickup");
-  const defaultShipping = pickupService?.price ?? 0;
-  const extra =
-    totalVariantExtra > 0 ? parseFloat(totalVariantExtra.toFixed(2)) : 0;
+  const defaultShipping = roundCurrency(pickupService?.price ?? 0);
+  const extra = totalVariantExtra > 0 ? roundCurrency(totalVariantExtra) : 0;
   const serverPrice: totalpricetype = {
     subtotal,
     shipping: defaultShipping,
-    total: subtotal + extra + defaultShipping,
+    total: roundCurrency(subtotal + extra + defaultShipping),
     ...(extra > 0 ? { extra } : {}),
   };
 
@@ -298,8 +262,9 @@ export async function createOrder(data: {
   try {
     const checkOrder = preCheckOrder;
 
+    let generateID = "";
     if (!checkOrder) {
-      let generateID = "SSC" + generateRandomNumber();
+      generateID = "SSC" + generateRandomNumber();
       let isExist = true;
       while (isExist) {
         const isId = await Prisma.orders.findUnique({
@@ -312,49 +277,71 @@ export async function createOrder(data: {
           isExist = false;
         }
       }
-
-      const create = await Prisma.orders.create({
-        data: {
-          id: generateID,
-          buyer_id: user.user.buyer_id as string,
-          status: Allstatus.unpaid,
-          price: serverPrice as unknown as PrismaType.InputJsonValue,
-          shippingtype: ShippingTypeEnum.pickup,
-        },
-      });
-      orderId = create.id;
-    } else {
-      await Prisma.orders.update({
-        where: { id: checkOrder.id },
-        data: { price: serverPrice as unknown as PrismaType.InputJsonValue },
-      });
-      orderId = checkOrder?.id as string;
     }
 
-    //Update incart product
+    orderId = await Prisma.$transaction(async (tx) => {
+      let targetOrderId: string;
 
-    await Promise.all(
-      uniqueCartIds.map((i) =>
-        Prisma.orderproduct.updateMany({
+      if (!checkOrder) {
+        const create = await tx.orders.create({
+          data: {
+            id: generateID,
+            buyer_id: user.user.buyer_id as string,
+            status: Allstatus.unpaid,
+            price: serverPrice as unknown as PrismaType.InputJsonValue,
+            shippingtype: ShippingTypeEnum.pickup,
+          },
+        });
+        targetOrderId = create.id;
+      } else {
+        await tx.orders.update({
+          where: { id: checkOrder.id },
+          data: {
+            price: serverPrice as unknown as PrismaType.InputJsonValue,
+            paypalOrderId: null,
+          },
+        });
+        targetOrderId = checkOrder.id;
+      }
+
+      // Atomically claim only unlinked cart items (orderId: null -> targetOrderId)
+      // so concurrent createOrder calls cannot double-hold stock.
+      const newlyLinkedItems: StockableItem[] = [];
+      let alreadyLinkedCount = 0;
+
+      for (const item of cartItems) {
+        if (checkOrder && item.orderId === checkOrder.id) {
+          alreadyLinkedCount++;
+          continue;
+        }
+
+        const claimed = await tx.orderproduct.updateMany({
           where: {
-            id: i,
+            id: item.id,
             user_id: user.userId,
             status: Allstatus.incart,
+            orderId: null,
           },
           data: {
-            orderId,
+            orderId: targetOrderId,
           },
-        }),
-      ),
-    );
+        });
 
-    // Only hold stock for items newly entering this checkout session.
-    const newlyLinkedItems = cartItems.filter(
-      (i) => i.orderId !== checkOrder?.id,
-    );
-    if (newlyLinkedItems.length > 0) {
-      await holdStockForItems(newlyLinkedItems as StockableItem[]);
-    }
+        if (claimed.count === 1) {
+          newlyLinkedItems.push(item as StockableItem);
+        }
+      }
+
+      if (newlyLinkedItems.length + alreadyLinkedCount !== cartItems.length) {
+        throw new Error("Cart items are already being checked out");
+      }
+
+      if (newlyLinkedItems.length > 0) {
+        await holdStockInTx(tx, newlyLinkedItems);
+      }
+
+      return targetOrderId;
+    });
 
     const encryptId = encrypt(orderId, process.env.KEY as string);
     return {
@@ -362,6 +349,9 @@ export async function createOrder(data: {
       data: { orderId, encrypt: encryptId },
     };
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      return { success: false, message: error.message };
+    }
     console.log("Create Order", error);
     return { success: false, message: "Error Occured" };
   }
@@ -416,28 +406,14 @@ export async function terminateCheckoutSession(
   }
 
   try {
-    const order = await Prisma.orders.findUnique({
-      where: { id: orderId, buyer_id: user.user.buyer_id },
-      select: { id: true, status: true },
+    const released = await abandonUnpaidOrderAndReleaseStock(orderId, {
+      buyerId: user.user.buyer_id,
+      unlinkToCart: true,
     });
 
-    if (!order || order.status !== Allstatus.unpaid) {
+    if (!released) {
       return { success: false, message: "Order not found or already paid" };
     }
-
-    await releaseStock(orderId);
-
-    //Marked order as abandoned
-    await Promise.all([
-      Prisma.orderproduct.updateMany({
-        where: { orderId },
-        data: { orderId: null },
-      }),
-      Prisma.orders.update({
-        where: { id: orderId },
-        data: { status: Allstatus.abandoned },
-      }),
-    ]);
 
     return { success: true };
   } catch (error) {
@@ -686,13 +662,14 @@ export async function updateShippingService(
     }
 
     const subprice = order.price as unknown as totalpricetype;
-    const shippingPrice = selectedShipping.price ?? 0;
-    const storedExtra = subprice.extra ?? 0;
+    const subtotal = roundCurrency(subprice.subtotal);
+    const shippingPrice = roundCurrency(selectedShipping.price ?? 0);
+    const storedExtra = roundCurrency(subprice.extra ?? 0);
 
     const updatePrice: totalpricetype = {
-      subtotal: subprice.subtotal,
+      subtotal,
       shipping: shippingPrice,
-      total: subprice.subtotal + storedExtra + shippingPrice,
+      total: roundCurrency(subtotal + storedExtra + shippingPrice),
       ...(storedExtra > 0 ? { extra: storedExtra } : {}),
     };
 
@@ -703,6 +680,7 @@ export async function updateShippingService(
       data: {
         shippingtype,
         price: updatePrice as unknown as PrismaType.InputJsonValue,
+        paypalOrderId: null,
       },
     });
 
@@ -738,10 +716,11 @@ export async function createPaypalOrder(
       };
     }
 
-    const purchase_units = await buildPaypalPurchaseUnit(orderId);
-    if (!purchase_units) {
+    const pricing = await getPaypalOrderPricing(orderId);
+    if (!pricing) {
       return { success: false, message: "Invalid Order", status: 404 };
     }
+    const { purchaseUnit: purchase_units, orderPrice } = pricing;
 
     const request = await createPaypalCheckoutOrder({
       intent: "CAPTURE",
@@ -759,13 +738,28 @@ export async function createPaypalOrder(
         request.data.debug_id,
         JSON.stringify(request.data.details ?? []),
       );
-      return { success: true, data: request.data, status: request.status };
+      return {
+        success: false,
+        message: "Unable to create PayPal payment, please try again.",
+        status: request.status,
+      };
     }
 
-    // Bind the PayPal order to this checkout.The browser never chooses which PayPal order to pay.
+    // Bind the PayPal order and snapshot the exact server-quoted amount so a
+    // promotion expiring mid-popup doesn't cause a 409 after buyer approval.
+    const snapshottedPrice: totalpricetype = {
+      ...orderPrice,
+      paypalAmount: {
+        currency_code: purchase_units.amount.currency_code,
+        value: purchase_units.amount.value,
+      },
+    };
     await Prisma.orders.updateMany({
       where: { id: orderId, status: Allstatus.unpaid },
-      data: { paypalOrderId: request.data.id },
+      data: {
+        paypalOrderId: request.data.id,
+        price: snapshottedPrice as unknown as PrismaType.InputJsonValue,
+      },
     });
 
     return { success: true, data: request.data, status: request.status };

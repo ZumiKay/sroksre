@@ -128,6 +128,14 @@ describe("updateOrderStatus", () => {
     expect(res).toEqual({ success: false, message: "Order not found" });
     expect(mockSend).not.toHaveBeenCalled();
   });
+
+  it("still succeeds when the status update email fails after DB commit", async () => {
+    mockSend.mockRejectedValue(new Error("SMTP timeout"));
+
+    const res = await updateOrderStatus(Allstatus.shipped, ORDER_ID);
+
+    expect(res).toEqual({ success: true, message: "Update Successful" });
+  });
 });
 
 describe("bulkUpdateOrderStatus", () => {

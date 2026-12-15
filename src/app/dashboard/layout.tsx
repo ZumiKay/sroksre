@@ -1,5 +1,3 @@
-"use server";
-
 import { getUser } from "@/src/lib/session";
 import { Metadata } from "next";
 import { Role } from "@/prisma/generated/prisma/enums";

@@ -410,11 +410,60 @@ describe("confirmPayment", () => {
       expectNotPaid();
     });
 
-    it("captures the stored PayPal order with an idempotency key", async () => {
+    it("captures the stored PayPal order with paypalOrderId as idempotency key", async () => {
       await confirmPayment(ORDER_ID);
 
       expect(mockGetPaypalOrder).toHaveBeenCalledWith(PAYPAL_ID);
-      expect(mockCapture).toHaveBeenCalledWith(PAYPAL_ID, ORDER_ID);
+      expect(mockCapture).toHaveBeenCalledWith(PAYPAL_ID, PAYPAL_ID);
+    });
+
+    it("honors snapshotted paypalAmount when a promotion expires mid-checkout", async () => {
+      const discountedAmount = { currency_code: "USD", value: "21.00" };
+      mockOrders.findUnique.mockImplementation(
+        async ({
+          where,
+          select,
+        }: {
+          where: { id: string; buyer_id?: string };
+          select: Record<string, unknown>;
+        }) => {
+          if (where.id !== ORDER_ID) return null;
+          if (select.createdAt) {
+            return {
+              id: ORDER_ID,
+              status: db.status,
+              createdAt: new Date(),
+              renewedAt: null,
+            };
+          }
+          if (select.paypalOrderId) return { paypalOrderId: db.paypalOrderId };
+          if (select.Orderproduct) {
+            return {
+              ...paypalOrderRow(),
+              // Promotion expired mid-popup (live product price = 10x2 + 5 = 25),
+              // but createPaypalOrder snapshotted the discounted quote (21.00).
+              price: {
+                subtotal: 16,
+                shipping: 5,
+                total: 21,
+                paypalAmount: discountedAmount,
+              },
+            };
+          }
+          return { status: db.statusAfterConflict };
+        },
+      );
+      mockGetPaypalOrder.mockResolvedValue(
+        paypalOrder({
+          purchase_units: [{ custom_id: ORDER_ID, amount: discountedAmount }],
+        }),
+      );
+      mockCapture.mockResolvedValue(completedCapture(discountedAmount));
+
+      const result = await confirmPayment(ORDER_ID);
+
+      expect(result).toEqual({ success: true, message: "Payment completed" });
+      expect(mockCapture).toHaveBeenCalledWith(PAYPAL_ID, PAYPAL_ID);
     });
 
     it("skips capture on retry when PayPal already completed it", async () => {

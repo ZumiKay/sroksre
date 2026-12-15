@@ -1,5 +1,3 @@
-"use server";
-
 import { NextRequest, NextResponse } from "next/server";
 import Prisma from "@/src/lib/prisma";
 import { getUser } from "@/src/lib/session";
@@ -19,6 +17,7 @@ export const GET = async () => {
     const sessions = await Prisma.usersession.findMany({
       where: {
         userId: user.userId,
+        revoked: false,
         expireAt: {
           gt: new Date(),
         },
@@ -41,10 +40,12 @@ export const GET = async () => {
       ? hashToken(user.sessionid)
       : null;
 
-    const sessionsWithCurrent = sessions.map((session) => ({
-      ...session,
-      isCurrent: currentSessionHash === session.refresh_token_hash,
-    }));
+    const sessionsWithCurrent = sessions.map(
+      ({ refresh_token_hash, ...safeSession }) => ({
+        ...safeSession,
+        isCurrent: currentSessionHash === refresh_token_hash,
+      }),
+    );
 
     return NextResponse.json({
       success: true,

@@ -22,7 +22,11 @@ export async function GET(req: NextRequest) {
     const url = req.url.toString();
     const param = extractQueryParams(url);
     const { q, take, ty } = param as paramsType;
-    const takeInt = parseInt(take ?? "5");
+    const parsedTake = parseInt(take ?? "5", 10);
+    const takeInt =
+      Number.isFinite(parsedTake) && parsedTake > 0
+        ? Math.min(parsedTake, 100)
+        : 5;
     const banner = await Prisma.banner.findMany({
       where: {
         name: q

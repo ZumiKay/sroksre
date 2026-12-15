@@ -66,7 +66,7 @@ const ShowCard = ({ orderProduct }: { orderProduct: Productordertype }) => {
   return (
     <OrderProductEmailCard
       data={{
-        cover: orderProduct.product?.covers[0].url as string,
+        cover: orderProduct.product?.covers?.[0]?.url ?? "",
         name: orderProduct.product?.name as string,
         quantity: orderProduct.quantity,
         details: orderProduct.selectedvariant,

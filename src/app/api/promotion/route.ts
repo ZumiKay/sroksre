@@ -387,10 +387,14 @@ export async function GET(request: NextRequest) {
       where: param.q || param.exp || param.expired ? baseCondition : {},
     });
 
+    const safeLimit =
+      param.lt && param.lt > 0 ? Math.min(param.lt, 100) : 10;
+    const safePage = param.p && param.p > 0 ? param.p : 1;
+
     const { startIndex, endIndex } = calculatePagination(
       total,
-      param.lt as number,
-      param.p as number,
+      safeLimit,
+      safePage,
     );
 
     if (param.ty === "all" || param.ty === "filter") {
@@ -415,8 +419,8 @@ export async function GET(request: NextRequest) {
       if (param.ty === "filter") {
         modified = caculateArrayPagination(
           modified,
-          param.p ?? 1,
-          param.lt ?? 1,
+          safePage,
+          safeLimit,
         ) as Promotion[];
       }
     } else if (param.ty === "selection") {
@@ -426,7 +430,7 @@ export async function GET(request: NextRequest) {
           id: true,
           name: true,
         },
-        take: param.lt,
+        take: safeLimit,
       });
 
       return Response.json(

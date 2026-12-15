@@ -79,7 +79,7 @@ export default async function Checkoutpage({
   }
 
   if (step === 4 && order.status !== Allstatus.paid) {
-    return redirect("/notfound");
+    return notFound();
   }
 
   const bodyContent =
@@ -149,7 +149,7 @@ const OrderSummary = async ({ orderId }: { orderId: string }) => {
             <Checkoutproductcard
               key={order.id}
               qty={order.quantity}
-              cover={order.product.covers[0].url}
+              cover={order.product.covers?.[0]?.url ?? "/Image/noimage.jpg"}
               price={price}
               total={total}
               name={order.product.name}

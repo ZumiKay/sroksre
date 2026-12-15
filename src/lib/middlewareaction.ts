@@ -37,6 +37,7 @@ const allPublicRoute: Map<string, methodtype[]> = new Map([
   ["/paypal/webhook", ["POST"]],
   // Called by Vercel Cron, not a user; the handler checks CRON_SECRET.
   ["/cron/cleanup-sessions", ["GET", "PUT"]],
+  ["/cron/cleanup-checkouts", ["GET", "PUT"]],
 ]);
 
 const userRoute: Map<string, methodtype[]> = new Map([
@@ -44,7 +45,6 @@ const userRoute: Map<string, methodtype[]> = new Map([
   ["/policy", ["GET"]],
   ["/order", ["POST", "PUT", "GET", "DELETE"]],
   ["/order/cart", ["POST", "PUT", "GET", "DELETE"]],
-  ["/session", ["GET", "POST"]],
   ["/users/info", ["GET", "DELETE"]],
   ["/users/notification", ["GET", "DELETE"]],
   ["/users/mfa", ["GET", "POST"]],
