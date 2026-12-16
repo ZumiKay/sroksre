@@ -28,6 +28,7 @@ import {
   InsufficientStockError,
   isCheckoutSessionExpired,
   isValidOrderId,
+  releaseExpiredCheckoutsIfDue,
   StockableItem,
 } from "./stock";
 import { syncExpiredPromotions } from "@/src/lib/promotion";
@@ -143,6 +144,9 @@ export async function createOrder(data: {
 
   if (!user || !user?.user?.buyer_id)
     return { success: false, message: "No Access" };
+
+  // Free stock held by other customers' expired checkouts before reserving.
+  await releaseExpiredCheckoutsIfDue();
 
   const uniqueCartIds = Array.from(new Set(data.incartProduct)).filter(
     (id) => Number.isInteger(id) && id > 0,

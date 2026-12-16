@@ -29,8 +29,10 @@ import {
   abandonUnpaidOrderAndReleaseStock,
   holdStock,
   InsufficientStockError,
+  releaseExpiredCheckoutsIfDue,
   releaseExpiredUnpaidOrders,
   releaseHeldStock,
+  resetExpiredCheckoutCheck,
   type StockableItem,
 } from "@/src/app/checkout/stock";
 import { purgeExpiredUnpaidOrders } from "@/src/app/dashboard/order/data";
@@ -294,5 +296,56 @@ describe("releaseExpiredUnpaidOrders, purgeExpiredUnpaidOrders & /api/cron/clean
     } finally {
       process.env.CRON_SECRET = originalSecret;
     }
+  });
+});
+
+describe("releaseExpiredCheckoutsIfDue", () => {
+  beforeEach(() => resetExpiredCheckoutCheck());
+
+  it("checks the database at most once a minute", async () => {
+    db.orders.findMany.mockResolvedValue([]);
+
+    await releaseExpiredCheckoutsIfDue();
+    await releaseExpiredCheckoutsIfDue();
+
+    expect(db.orders.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one database check between simultaneous calls", async () => {
+    db.orders.findMany.mockResolvedValue([]);
+
+    await Promise.all([
+      releaseExpiredCheckoutsIfDue(),
+      releaseExpiredCheckoutsIfDue(),
+    ]);
+
+    expect(db.orders.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases expired checkouts it finds", async () => {
+    db.orders.findMany.mockResolvedValue([{ id: "ORDER-EXPIRED" }]);
+    db.orders.updateMany.mockResolvedValue({ count: 1 });
+    db.orderproduct.findMany.mockResolvedValue([]);
+    db.orderproduct.updateMany.mockResolvedValue({ count: 0 });
+
+    await releaseExpiredCheckoutsIfDue();
+
+    expect(db.orders.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: "ORDER-EXPIRED",
+          status: Allstatus.unpaid,
+        }),
+        data: { status: Allstatus.abandoned },
+      }),
+    );
+  });
+
+  it("never throws when the database fails", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    db.orders.findMany.mockRejectedValue(new Error("db down"));
+
+    await expect(releaseExpiredCheckoutsIfDue()).resolves.toBeUndefined();
+    errorSpy.mockRestore();
   });
 });

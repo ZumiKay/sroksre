@@ -25,7 +25,6 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import {
-  ElementType,
   KeyboardEvent,
   ReactNode,
   useEffect,

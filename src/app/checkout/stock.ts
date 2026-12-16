@@ -394,3 +394,37 @@ export async function releaseExpiredUnpaidOrders(
   }
   return releasedCount;
 }
+
+/** How often the storefront itself looks for expired checkouts. */
+const EXPIRED_CHECKOUT_CHECK_INTERVAL_MS = 60 * 1000;
+let nextExpiredCheckoutCheckAt = 0;
+let expiredCheckoutCheck: Promise<void> | null = null;
+
+/**
+ * Releases stock held by expired checkouts, at most once a minute per server
+ * instance. Called where customers see or reserve stock, so an abandoned
+ * checkout doesn't keep products out of stock until the daily cron runs.
+ * Never throws: a failure here must not block browsing or checkout.
+ */
+export function releaseExpiredCheckoutsIfDue(): Promise<void> {
+  if (Date.now() < nextExpiredCheckoutCheckAt) return Promise.resolve();
+
+  expiredCheckoutCheck ??= (async () => {
+    try {
+      await releaseExpiredUnpaidOrders();
+    } catch (error) {
+      console.error("[Stock] releasing expired checkouts failed:", error);
+    } finally {
+      nextExpiredCheckoutCheckAt =
+        Date.now() + EXPIRED_CHECKOUT_CHECK_INTERVAL_MS;
+      expiredCheckoutCheck = null;
+    }
+  })();
+
+  return expiredCheckoutCheck;
+}
+
+/** Forces the next releaseExpiredCheckoutsIfDue() call to check the database. */
+export function resetExpiredCheckoutCheck() {
+  nextExpiredCheckoutCheckAt = 0;
+}

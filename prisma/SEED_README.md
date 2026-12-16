@@ -53,17 +53,18 @@ SEED_PRODUCTS=true SEED_PRODUCT_COUNT=30 npx prisma db seed
 npx prisma migrate reset
 ```
 
-## Default Admin Credentials
+## Admin Credentials
 
-If no environment variables are set:
+`ADMIN_PASSWORD` is required and has no default: the seed stops unless it is
+at least 12 characters and isn't one of the examples from these docs. The
+other fields default to:
 
 - **Email**: `admin@sroksre.com`
-- **Password**: `Admin@123456`
 - **Name**: Admin User
 - **Phone**: +85512345678
 - **Role**: ADMIN
 
-⚠️ **Important**: Change the password after first login!
+The password is never printed. Turn on two-factor for the admin after the first login.
 
 ## Custom Configuration
 
@@ -73,7 +74,7 @@ Set in your `.env` file:
 
 ```env
 ADMIN_EMAIL="your-admin@example.com"
-ADMIN_PASSWORD="YourSecurePassword123!"
+ADMIN_PASSWORD="" # required, at least 12 characters
 ADMIN_FIRSTNAME="John"
 ADMIN_LASTNAME="Doe"
 ADMIN_PHONE="+85512345678"

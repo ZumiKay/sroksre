@@ -150,6 +150,18 @@ export async function POST(req: Request) {
         paypalOrderId: resolvedPaypalOrderId,
         event: eventType,
       });
+      // A completed capture means the buyer was charged for an order that
+      // no longer holds stock: tell the admins so they can refund it.
+      if (eventType === "PAYMENT.CAPTURE.COMPLETED") {
+        await SaveNotification({
+          type: "order",
+          content: `Urgent: PayPal payment captured (${event.resource?.id ?? "unknown capture"}) for non-payable order #${order.id} (status: ${order.status}). Refund it in PayPal.`,
+          link: orderPagePath(order.id),
+          checked: false,
+        }).catch((err) =>
+          console.error("[PayPal webhook] admin alert failed", err),
+        );
+      }
       return ack({ ignored: true });
     }
 

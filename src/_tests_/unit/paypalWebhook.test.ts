@@ -182,6 +182,25 @@ describe("POST /api/paypal/webhook", () => {
 
     expect(res.status).toBe(200);
     expect(mockSettle).not.toHaveBeenCalled();
+    // Approval only: nobody was charged, so no refund alert.
+    expect(mockSaveNotification).not.toHaveBeenCalled();
+  });
+
+  it("alerts admins to refund a capture on an abandoned order", async () => {
+    mockFindUnique.mockResolvedValue({
+      id: ORDER_ID,
+      status: Allstatus.abandoned,
+    });
+
+    const res = await POST(request(captured));
+
+    expect(res.status).toBe(200);
+    expect(mockSettle).not.toHaveBeenCalled();
+    expect(mockSaveNotification).toHaveBeenCalledTimes(1);
+    const alert = mockSaveNotification.mock.calls[0][0];
+    expect(alert.content).toContain("CAPTURE-1");
+    expect(alert.content).toContain(ORDER_ID);
+    expect(alert.content).toContain("Refund");
   });
 
   it("asks PayPal to retry on a transient failure", async () => {
