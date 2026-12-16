@@ -9,6 +9,9 @@ const createMailTransporter = () =>
       user: process.env.EMAIL,
       pass: process.env.EMAIL_APPKEY,
     },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 
 /** Escape user-provided text before placing it in an HTML email. */
@@ -29,7 +32,7 @@ export const SendOrderEmail = async (
   try {
     const transporter = createMailTransporter();
     const mailoptions = {
-      from: `SrokSre <${process.env.EMAIL}>`,
+      from: `Duskest Store <${process.env.EMAIL}>`,
       to: `<${to}>`,
       subject: subject,
       html: html,
@@ -48,7 +51,7 @@ export const SendOrderEmail = async (
         : [],
     });
   } catch (error) {
-    console.log("Send email", error);
+    console.error("Send email failed:", error);
     throw new Error("Email can't sent");
   }
 };
@@ -57,6 +60,7 @@ export interface Emaildata {
   to: string;
   subject: string;
   from?: string;
+  replyTo?: string;
   html?: string;
   message?: string;
   warn?: string;
@@ -67,8 +71,9 @@ export const handleEmail = async (data: Emaildata) => {
   const transporter = createMailTransporter();
 
   const mailoptions = {
-    from: data.from ? data.from : `SrokSre <${process.env.EMAIL}>`,
+    from: data.from ? data.from : `Duskest Store <${process.env.EMAIL}>`,
     to: `<${data.to}>`,
+    ...(data.replyTo ? { replyTo: data.replyTo } : {}),
     subject: data.subject,
     html: OrderReciptEmail(data.html ?? ""),
   };
@@ -76,7 +81,7 @@ export const handleEmail = async (data: Emaildata) => {
     await transporter.sendMail(mailoptions);
     return { success: true };
   } catch (error) {
-    console.log("Send Email", error);
+    console.error("Send Email failed:", error);
     return { success: false };
   }
 };

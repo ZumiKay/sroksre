@@ -1,5 +1,6 @@
 import { BannerState } from "@/src/types/productAction.type";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import {
   DeleteImageFromStorage,
   calculatePagination,
@@ -8,6 +9,10 @@ import {
 import { NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const data: BannerState = await request.json();
 
@@ -44,6 +49,10 @@ interface Updatebannerprops extends BannerState {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const updatedata: Updatebannerprops = await request.json();
 
@@ -96,6 +105,10 @@ export async function PUT(request: NextRequest) {
   }
 }
 export async function DELETE(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const { id } = await request.json();
 
@@ -166,6 +179,10 @@ const getBannerData = async (id: Array<number>, model: NamedModel) => {
   return data.map((i) => ({ value: i.id, label: i.name }));
 };
 export async function GET(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const params = request.url.toString();
   const param: {
     limit?: number;
@@ -188,11 +205,12 @@ export async function GET(request: NextRequest) {
         },
       },
     });
-    const itemperpage = param.limit ?? 0;
+    const itemperpage =
+      param.limit && param.limit > 0 ? Math.min(param.limit, 100) : 10;
     const { startIndex, endIndex } = calculatePagination(
       total,
-      param.limit as number,
-      param.p as number,
+      itemperpage,
+      param.p && param.p > 0 ? param.p : 1,
     );
 
     let result: BannerState | undefined = undefined;

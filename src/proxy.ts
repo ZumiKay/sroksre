@@ -19,33 +19,44 @@ const unauthorized = () =>
 const forbidden = (message = "Forbidden") =>
   NextResponse.json({ message }, { status: 403 });
 
+const normalizePath = (pathname: string): string => {
+  const trimmed = pathname.replace(/\/+$/, "");
+  return trimmed || "/";
+};
+
+const matchesPrefix = (pathname: string, prefix: string): boolean =>
+  pathname === prefix || pathname.startsWith(`${prefix}/`);
+
 export default async function proxy(req: NextRequest) {
-  const requestURL = (path: string) => req.nextUrl.pathname.endsWith(path);
+  const normalizedPath = normalizePath(req.nextUrl.pathname);
 
-  const url = req.nextUrl.pathname;
+  const rawToken = await getToken({ req });
+  // Treat NextAuth tokens marked expired/revoked as unauthenticated.
+  const token = rawToken && !rawToken.isExpired ? rawToken : null;
 
-  const token = await getToken({ req });
-
-  if (url.includes("dashboard")) {
+  if (matchesPrefix(normalizedPath, "/dashboard")) {
     if (token) {
-      if (url.includes("order")) {
+      if (matchesPrefix(normalizedPath, "/dashboard/order")) {
         return NextResponse.next();
       }
       if (
-        url.includes("products") ||
-        url.includes("usermanagement") ||
-        url.includes("inventory")
+        matchesPrefix(normalizedPath, "/dashboard/products") ||
+        matchesPrefix(normalizedPath, "/dashboard/usermanagement") ||
+        matchesPrefix(normalizedPath, "/dashboard/inventory")
       ) {
         // The cookie's role can be days old; confirm with the database.
         const status =
-          token.role === "ADMIN"
+          token.role === Role.ADMIN
             ? await getAdminSessionStatus(token.sessionid)
             : "denied";
 
         if (status === "mfa_required") {
           return NextResponse.redirect(new URL("/dashboard/security", req.url));
         }
-        if (status === "ok" && url.includes("inventory")) {
+        if (
+          status === "ok" &&
+          matchesPrefix(normalizedPath, "/dashboard/inventory")
+        ) {
           return NextResponse.next();
         }
         if (status === "ok") {
@@ -69,7 +80,8 @@ export default async function proxy(req: NextRequest) {
       return NextResponse.redirect(new URL("/account", req.url));
     }
   }
-  if (requestURL("account")) {
+
+  if (normalizedPath === "/account") {
     if (!token) {
       return NextResponse.next();
     } else {
@@ -77,17 +89,22 @@ export default async function proxy(req: NextRequest) {
     }
   }
 
-  //API ROUTE
-  if (url.startsWith("/api/auth")) {
-    return NextResponse.next();
-  }
+  // API ROUTES
+  if (matchesPrefix(normalizedPath, "/api")) {
+    // Let NextAuth handle its own endpoints under /api/auth/*, while still
+    // applying route checks to custom handlers (/api/auth/register, /api/auth/sessions).
+    if (
+      matchesPrefix(normalizedPath, "/api/auth") &&
+      normalizedPath !== "/api/auth/register" &&
+      normalizedPath !== "/api/auth/sessions"
+    ) {
+      return NextResponse.next();
+    }
 
-  if (url.startsWith("/api")) {
     const method: methodtype = req.method as methodtype;
+    const role = (token?.role as Role) ?? null;
+    const route = normalizedPath.slice("/api".length) || "/";
 
-    const role = token?.role as Role;
-
-    const route = url.replace("/api", "");
     const verifyroute = VerifyApiRoute(route, method, role);
     if (!verifyroute.success) {
       return token ? forbidden() : unauthorized();

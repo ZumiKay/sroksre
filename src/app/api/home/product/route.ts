@@ -1,4 +1,5 @@
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { removeSpaceAndToLowerCase } from "@/src/lib/utilities";
 import { NextRequest } from "next/server";
 import { extractQueryParams } from "../../banner/route";
@@ -14,6 +15,10 @@ interface paramsType {
 }
 
 export async function GET(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   await syncExpiredPromotions();
   try {
     const {
@@ -23,7 +28,9 @@ export async function GET(req: NextRequest) {
       cid,
       conId,
     } = extractQueryParams(req.nextUrl.toString()) as paramsType;
-    const lt = parseInt(limit, 10);
+    const parsedLt = parseInt(limit, 10);
+    const lt =
+      Number.isFinite(parsedLt) && parsedLt > 0 ? Math.min(parsedLt, 100) : 5;
 
     const product = await Prisma.products.findMany({
       where: {

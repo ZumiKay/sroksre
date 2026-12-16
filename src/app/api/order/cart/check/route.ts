@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
             user_id: user.userId,
           },
           {
-            status: Allstatus.incart || Allstatus.unpaid,
+            status: { in: [Allstatus.incart, Allstatus.unpaid] },
           },
         ],
       },

@@ -2,6 +2,8 @@ import Prisma from "@/src/lib/prisma";
 import { Allstatus, totalpricetype } from "@/src/types/order.type";
 import { Orderproduct, Orders } from "@/prisma/generated/prisma/client";
 import { getCheckoutdata } from "../../checkout/fetchaction";
+import { CART_ITEM_EXPIRY_MS } from "../../checkout/constants";
+import { releaseExpiredUnpaidOrders } from "../../checkout/stock";
 import { OrdersWhereInput } from "@/prisma/generated/prisma/models";
 
 const AllorderType = {
@@ -50,7 +52,7 @@ export const GetOrder = async (
       }
       return { data: detail as unknown as Orders };
     } else if (type === AllorderType.orderproduct) {
-      const orderproduct = await getCheckoutdata(undefined, userid);
+      const orderproduct = await getCheckoutdata(id, userid);
 
       return { data: orderproduct?.Orderproduct as never };
     }
@@ -217,45 +219,22 @@ export const getFilterOrder = async ({
  */
 export const purgeExpiredUnpaidOrders = async (): Promise<void> => {
   try {
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-    const expiredOrders = await Prisma.orders.findMany({
-      where: {
-        status: Allstatus.unpaid,
-        createdAt: { lt: cutoff },
-      },
-      select: { id: true },
-    });
-
-    const expiredOrderIds = expiredOrders.map((o) => o.id);
+    const cartCutoff = new Date(Date.now() - CART_ITEM_EXPIRY_MS);
 
     await Promise.all([
+      // Atomically abandon expired Unpaid orders (past CHECKOUT_SESSION_LIMIT_MS,
+      // respecting renewedAt) AND release their held stock back to inventory.
+      releaseExpiredUnpaidOrders(),
       Prisma.orderproduct.updateMany({
         where: {
           orderId: null,
           status: Allstatus.incart,
-          createdAt: { lt: cutoff },
+          createdAt: { lt: cartCutoff },
         },
         data: { status: Allstatus.abandoned },
       }),
-
-      ...(expiredOrderIds.length > 0
-        ? [
-            Prisma.orders.updateMany({
-              where: { id: { in: expiredOrderIds } },
-              data: { status: Allstatus.abandoned },
-            }),
-            Prisma.orderproduct.updateMany({
-              where: {
-                orderId: { in: expiredOrderIds },
-                status: { in: [Allstatus.incart, Allstatus.unpaid] },
-              },
-              data: { status: Allstatus.abandoned },
-            }),
-          ]
-        : []),
     ]);
   } catch (error) {
-    console.log("purgeExpiredUnpaidOrders error:", error);
+    console.error("purgeExpiredUnpaidOrders error:", error);
   }
 };

@@ -106,6 +106,46 @@ describe("Route Authorization & Security Unit Tests", () => {
         const res = VerifyApiRoute("/categories", "POST", Role.ADMIN);
         expect(res.success).toBe(true);
       });
+
+      it("restricts /products/variant and /promotion/check to ADMIN only", () => {
+        expect(VerifyApiRoute("/products/variant", "POST", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/products/variant", "PUT", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/products/variant", "DELETE", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/products/variant", "POST", Role.ADMIN).success).toBe(true);
+        expect(VerifyApiRoute("/promotion/check", "PUT", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/promotion/check", "PUT", Role.ADMIN).success).toBe(true);
+      });
+
+      it("restricts /banner GET, /products/crud GET, and /auth/register PUT to ADMIN", () => {
+        expect(VerifyApiRoute("/banner", "GET", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/banner", "GET", Role.ADMIN).success).toBe(true);
+        expect(VerifyApiRoute("/products/crud", "GET", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/products/crud", "GET", Role.ADMIN).success).toBe(true);
+        expect(VerifyApiRoute("/auth/register", "PUT", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/auth/register", "PUT", Role.ADMIN).success).toBe(true);
+      });
+    });
+
+    describe("Fail-Closed & Path Normalization", () => {
+      it("denies unlisted routes and methods even for authenticated users", () => {
+        expect(VerifyApiRoute("/unknown/route", "GET", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/unknown/route", "GET", Role.ADMIN).success).toBe(false);
+        expect(VerifyApiRoute("/image", "GET", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/image", "GET", Role.ADMIN).success).toBe(false);
+      });
+
+      it("normalizes trailing slashes before checking route rules", () => {
+        expect(VerifyApiRoute("/banner/", "DELETE", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/promotion/", "POST", Role.USER).success).toBe(false);
+        expect(VerifyApiRoute("/products/crud///", "POST", Role.ADMIN).success).toBe(true);
+        expect(VerifyApiRoute("/products/", "GET", null).success).toBe(true);
+      });
+
+      it("allows PUT /order/cart for USER and ADMIN, but not unauthenticated callers", () => {
+        expect(VerifyApiRoute("/order/cart", "PUT", null).success).toBe(false);
+        expect(VerifyApiRoute("/order/cart", "PUT", Role.USER).success).toBe(true);
+        expect(VerifyApiRoute("/order/cart", "PUT", Role.ADMIN).success).toBe(true);
+      });
     });
   });
 

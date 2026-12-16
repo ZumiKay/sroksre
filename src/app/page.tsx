@@ -14,11 +14,11 @@ export const dynamicParams = true;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "SrokSre Online Store. Quality Over Quantity",
+    title: "Duskest Store. Quality Over Quantity",
     description: "Small Online Store Base in Phnompenh Cambodia",
     alternates: { canonical: "/" },
     openGraph: {
-      title: "SrokSre Online Store",
+      title: "Duskest Store",
       description: "Small Online Store Base in Phnompenh Cambodia",
       type: "website",
     },

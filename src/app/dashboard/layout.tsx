@@ -1,5 +1,3 @@
-"use server";
-
 import { getUser } from "@/src/lib/session";
 import { Metadata } from "next";
 import { Role } from "@/prisma/generated/prisma/enums";
@@ -50,8 +48,8 @@ export async function generateMetadata(): Promise<Metadata> {
   if (user.user) {
     title =
       user.user.role === Role.ADMIN
-        ? `Admin Dashboard | SrokSre`
-        : `${user.user.firstname} ${user.user.lastname ?? ""} Dashboard | SrokSre`;
+        ? `Admin Dashboard | Duskest Store`
+        : `${user.user.firstname} ${user.user.lastname ?? ""} Dashboard | Duskest Store`;
   }
   return {
     title: title,

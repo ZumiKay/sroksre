@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       role: (searchParams.get("role") as Role | "all" | null) ?? undefined,
     };
 
-    const safeLt = params.lt && params.lt > 0 ? params.lt : 10;
+    const safeLt = Math.min(params.lt && params.lt > 0 ? params.lt : 10, 100);
     const safePage = params.p && params.p > 0 ? params.p : 1;
 
     const searchCondition: PrismaTypes.UserWhereInput = params.search

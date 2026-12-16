@@ -237,7 +237,7 @@ export default function AuthenticatePage() {
 
   return (
     <>
-      <title>Login / Signup | SrokSre</title>
+      <title>Login / Signup | Duskest Store</title>
 
       <form
         onSubmit={handleLogin}
@@ -260,7 +260,7 @@ export default function AuthenticatePage() {
             </h1>
             <p className="text-sm text-gray-500">
               {type === "register"
-                ? "Join SrokSre today"
+                ? "Join Duskest Store today"
                 : type === "forget"
                   ? "Enter your email to reset your password"
                   : mfaStep

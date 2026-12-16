@@ -8,6 +8,7 @@ import {
   updateCategoryData,
 } from "@/src/lib/adminlib";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { extractQueryParams } from "../banner/route";
 import dayjs from "dayjs";
 
@@ -146,6 +147,10 @@ const CreateAutoCategory = async (data: Categorydata) => {
 };
 
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: Categorydata = await req.json();
   try {
     let isCreate;
@@ -165,6 +170,10 @@ export async function POST(req: NextRequest) {
   }
 }
 export async function PUT(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: updateCategoryData = await req.json();
   try {
     const update = await updateCategory(data);
@@ -250,12 +259,11 @@ export async function GET(req: NextRequest) {
 
     return Response.json({ data: categories }, { status: 200 });
   } catch (error) {
-    console.log("Fetch Categories Error:", error);
+    console.error("Fetch Categories Error:", error);
 
     return Response.json(
       {
         message: "Error Occurred",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 },
     );
@@ -263,6 +271,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: Deletecategorydata = await req.json();
 
   try {

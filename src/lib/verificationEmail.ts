@@ -1,11 +1,11 @@
 import { siteUrl } from "@/src/lib/siteUrl";
+import { LOGO_PNG_PATH, STORE_NAME } from "@/src/lib/brand";
 import { handleEmail } from "@/src/lib/email";
 import { VERIFICATION_CONFIG } from "./emailVerification";
 
 // Verification emails are built and sent on the server only
 
-const LOGO_URL =
-  "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo3.png?alt=media&token=e9bda37b-3cc7-400b-9680-01d3b2bf2064";
+const logoUrl = () => siteUrl(LOGO_PNG_PATH);
 
 const escapeHtml = (value: string) =>
   value
@@ -31,11 +31,11 @@ export function credentialEmailHtml({
   return `<div style="width:100%;font-family:Arial,sans-serif;background-color:#f4f4f4;padding:20px;text-align:center;">
   <table cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;margin:auto;background-color:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0px 4px 10px rgba(0,0,0,0.1);">
     <tbody>
-      <tr><td style="padding:20px;text-align:center;"><img src="${LOGO_URL}" width="100" alt="Logo" style="display:block;margin:auto;"></td></tr>
+      <tr><td style="padding:20px;text-align:center;"><img src="${logoUrl()}" width="180" alt="${STORE_NAME}" style="display:block;margin:auto;"></td></tr>
       <tr><td style="padding:20px;text-align:center;"><p style="font-size:20px;font-weight:bold;color:#333333;margin:0;">${escapeHtml(message)}</p></td></tr>
       <tr><td style="padding:20px;background-color:#495464;text-align:center;border-radius:5px;">${highlight}</td></tr>
       <tr><td style="padding:20px;font-size:16px;color:#333333;text-align:right;"><p style="margin:0;">${escapeHtml(warn)}</p></td></tr>
-      <tr><td style="padding:0 20px 20px;font-size:14px;color:#666666;text-align:right;"><span>All rights reserved © SrokSre</span></td></tr>
+      <tr><td style="padding:0 20px 20px;font-size:14px;color:#666666;text-align:right;"><span>All rights reserved © Duskest Store</span></td></tr>
     </tbody>
   </table>
 </div>`;

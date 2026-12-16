@@ -1,4 +1,5 @@
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { Addpolicytype, Addquestiontype } from "../../privacyandpolicy/action";
 import { extractQueryParams } from "../banner/route";
@@ -14,6 +15,10 @@ interface Updatedata {
   policy?: Addpolicytype;
 }
 export async function PUT(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const { id, showtype, type, ty, question, policy }: Updatedata =
     await req.json();
 

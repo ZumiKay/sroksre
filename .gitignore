@@ -43,3 +43,6 @@ postgres_data
 # generated analysis output
 /ts-traces
 /analyze
+
+#script
+/scripts/update-admin.ts

@@ -15,9 +15,11 @@ jest.mock("@/src/lib/prisma", () => ({
     orders: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     orderproduct: {
       findMany: jest.fn(),
+      update: jest.fn(),
       updateMany: jest.fn(),
     },
     $transaction: jest.fn(),
@@ -199,30 +201,32 @@ describe("Checkout Session & Stock Hold/Release Tests", () => {
   });
 
   describe("terminateCheckoutSession", () => {
+    beforeEach(() => {
+      (Prisma.$transaction as jest.Mock).mockImplementation(
+        (fn: (tx: typeof Prisma) => Promise<unknown>) => fn(Prisma),
+      );
+    });
+
     it("rejects invalid order ID format", async () => {
       const res = await terminateCheckoutSession("bad");
       expect(res.success).toBe(false);
     });
 
     it("rejects if order is not unpaid", async () => {
-      (Prisma.orders.findUnique as jest.Mock).mockResolvedValue({
-        id: "ORDER_123456",
-        status: Allstatus.paid,
-      });
+      (Prisma.orders.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
 
       const res = await terminateCheckoutSession("ORDER_123456");
       expect(res.success).toBe(false);
       expect(res.message).toBe("Order not found or already paid");
     });
 
-    it("releases stock, unlinks cart products, and marks order abandoned", async () => {
-      (Prisma.orders.findUnique as jest.Mock).mockResolvedValue({
-        id: "ORDER_123456",
-        status: Allstatus.unpaid,
-      });
+    it("atomically claims Unpaid -> Abandoned, releases stock, and unlinks cart products", async () => {
+      (Prisma.orders.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
       (Prisma.orderproduct.findMany as jest.Mock).mockResolvedValue([
         {
+          id: 9,
           quantity: 2,
+          stockAllocation: [{ id: 5, qty: 2 }],
           product: {
             id: 5,
             stocktype: StockTypeEnum.normal,
@@ -230,24 +234,33 @@ describe("Checkout Session & Stock Hold/Release Tests", () => {
           },
         },
       ]);
+      (Prisma.products.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (Prisma.orderproduct.update as jest.Mock).mockResolvedValue({});
       (Prisma.orderproduct.updateMany as jest.Mock).mockResolvedValue({
         count: 1,
       });
-      (Prisma.orders.update as jest.Mock).mockResolvedValue({});
-      (Prisma.$transaction as jest.Mock).mockResolvedValue([]);
 
       const res = await terminateCheckoutSession("ORDER_123456");
 
       expect(res.success).toBe(true);
+      // Claim Unpaid -> Abandoned first scoped by buyer_id
+      expect(Prisma.orders.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "ORDER_123456",
+          status: Allstatus.unpaid,
+          buyer_id: "BUYER_123",
+        },
+        data: { status: Allstatus.abandoned },
+      });
+      // Release stock
+      expect(Prisma.products.updateMany).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { stock: { increment: 2 } },
+      });
       // Unlink orderproducts back to cart
       expect(Prisma.orderproduct.updateMany).toHaveBeenCalledWith({
         where: { orderId: "ORDER_123456" },
         data: { orderId: null },
-      });
-      // Mark order as abandoned
-      expect(Prisma.orders.update).toHaveBeenCalledWith({
-        where: { id: "ORDER_123456" },
-        data: { status: Allstatus.abandoned },
       });
     });
   });

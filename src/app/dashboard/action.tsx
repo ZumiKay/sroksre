@@ -5,6 +5,7 @@ import { compareSync } from "bcryptjs";
 import { revalidateTag } from "next/cache";
 import { getUser } from "@/src/lib/session";
 import { hashPassword } from "@/src/lib/userlib";
+import { checkpassword } from "@/src/lib/utilities";
 import { z } from "zod";
 import { VerificationPurpose } from "@/prisma/generated/prisma/enums";
 import {
@@ -47,33 +48,20 @@ export async function Editprofileaction(
     if (type === "name") {
       const formedname = data.get("name");
       const namess = JSON.parse(formedname as string);
-      const names = {
-        firstname: namess.firstname,
-        lastname: namess.lastname,
-      };
+      const firstname =
+        typeof namess?.firstname === "string" ? namess.firstname.trim() : "";
+      const lastname =
+        typeof namess?.lastname === "string" ? namess.lastname.trim() : "";
 
-      const isName = await Prisma.user.findFirst({
-        where: {
-          OR: [
-            {
-              firstname: names.firstname,
-            },
-            {
-              lastname: names.lastname,
-            },
-          ],
-        },
-      });
-
-      if (isName) {
-        return { success: false, message: "Name is already in used" };
+      if (!firstname || firstname.length > 50 || lastname.length > 50) {
+        return { success: false, message: "Invalid name" };
       }
 
       await Prisma.user.update({
         where: { id: user.userId },
         data: {
-          firstname: names.firstname as string,
-          lastname: names.lastname as string,
+          firstname,
+          lastname: lastname || null,
         },
       });
     } else if (type === "email") {
@@ -87,7 +75,12 @@ export async function Editprofileaction(
       if (User) {
         const isValid = compareSync(pass.oldpassword as string, User?.password);
         if (isValid) {
-          const newpassword = pass.newpassword as string;
+          const newpassword =
+            typeof pass.newpassword === "string" ? pass.newpassword : "";
+          const passwordCheck = checkpassword(newpassword);
+          if (!passwordCheck.isValid) {
+            return { success: false, message: passwordCheck.error };
+          }
           await Prisma.user.update({
             where: {
               id: user.userId,
@@ -166,11 +159,25 @@ export async function Addaddress(
 
 export const Deleteaddress = async (id: number): Promise<returntype> => {
   try {
-    await Prisma.address.delete({
+    const user = await getUser();
+    if (!user?.userId) {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return { success: false, message: "Invalid Address" };
+    }
+
+    const deleted = await Prisma.address.deleteMany({
       where: {
-        id: id,
+        id,
+        userId: user.userId,
       },
     });
+
+    if (deleted.count === 0) {
+      return { success: false, message: "Address Not Found" };
+    }
 
     return { success: true, message: "Address Deleted" };
   } catch {

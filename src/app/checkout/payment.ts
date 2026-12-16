@@ -49,15 +49,18 @@ export interface SettleResult {
   status?: number;
 }
 
+export interface PaypalOrderPricing {
+  purchaseUnit: PurcahseUnitType;
+  orderPrice: totalpricetype;
+}
+
 /**
- * Build the PayPal purchase unit for a local order from server-side data.
- * Used both when creating the PayPal order and when verifying it before
- * capture, so the amount PayPal charges is always checked against the same
- * numbers.
+ * Build the PayPal purchase unit and return the stored order price for a local
+ * order from server-side data.
  */
-export async function buildPaypalPurchaseUnit(
+export async function getPaypalOrderPricing(
   orderId: string,
-): Promise<PurcahseUnitType | null> {
+): Promise<PaypalOrderPricing | null> {
   const order = await Prisma.orders.findUnique({
     where: { id: orderId },
     select: {
@@ -247,7 +250,17 @@ export async function buildPaypalPurchaseUnit(
     shipping: orderShipping,
   };
 
-  return purchase_units;
+  return { purchaseUnit: purchase_units, orderPrice };
+}
+
+/**
+ * Build the PayPal purchase unit for a local order from server-side data.
+ */
+export async function buildPaypalPurchaseUnit(
+  orderId: string,
+): Promise<PurcahseUnitType | null> {
+  const pricing = await getPaypalOrderPricing(orderId);
+  return pricing?.purchaseUnit ?? null;
 }
 
 /**
@@ -257,10 +270,16 @@ export async function settlePaypalPayment(
   orderId: string,
   paypalOrderId: string,
 ): Promise<SettleResult> {
-  const expected = await buildPaypalPurchaseUnit(orderId);
-  if (!expected) {
+  const pricing = await getPaypalOrderPricing(orderId);
+  if (!pricing) {
     return { success: false, message: "Invalid Order", status: 404 };
   }
+
+  // Prefer the exact server-quoted amount snapshotted when createPaypalOrder
+  // bound this paypalOrderId, so a promotion expiring while the buyer is in
+  // the PayPal popup doesn't fail an already-approved payment.
+  const expectedAmount =
+    pricing.orderPrice?.paypalAmount ?? pricing.purchaseUnit.amount;
 
   // Verify the PayPal order before charging anything.
   const lookup = await getPaypalOrder(paypalOrderId);
@@ -275,7 +294,7 @@ export async function settlePaypalPayment(
   const lookupUnit = lookup.data.purchase_units?.[0];
   if (
     lookupUnit?.custom_id !== orderId ||
-    !paypalAmountMatches(lookupUnit?.amount, expected.amount)
+    !paypalAmountMatches(lookupUnit?.amount, expectedAmount)
   ) {
     return {
       success: false,
@@ -286,7 +305,10 @@ export async function settlePaypalPayment(
 
   let paid = lookup.data;
   if (lookup.data.status === PAYPAL_STATUS_ENUM.approved) {
-    const capture = await capturePaypalOrder(paypalOrderId, orderId);
+    // Use paypalOrderId as PayPal-Request-Id so retries of the same PayPal
+    // order stay idempotent while retries with a fresh PayPal order (e.g.
+    // after INSTRUMENT_DECLINED) don't replay the prior failure.
+    const capture = await capturePaypalOrder(paypalOrderId, paypalOrderId);
     if (
       capture.data.details?.[0]?.issue ===
       PAYPAL_STATUS_ENUM.instrument_declined
@@ -315,7 +337,7 @@ export async function settlePaypalPayment(
     paid.status !== PAYPAL_STATUS_ENUM.completed ||
     captured?.status !== PAYPAL_STATUS_ENUM.completed ||
     !captured.id ||
-    !paypalAmountMatches(captured.amount, expected.amount)
+    !paypalAmountMatches(captured.amount, expectedAmount)
   ) {
     return {
       success: false,
@@ -339,13 +361,21 @@ export async function settlePaypalPayment(
       return { success: true, message: "Payment already confirmed" };
     }
     // Money was captured but the order left "unpaid" (e.g. it expired in
-    // between). Needs a manual refund until refunds are automated.
+    // between). Alert admins immediately so a manual refund can be issued.
     console.error("[PayPal] captured payment for non-payable order", {
       orderId,
       paypalOrderId,
       captureId: captured.id,
       status: current?.status,
     });
+    await SaveNotification({
+      type: "order",
+      content: `Urgent: Payment captured (${captured.id}) for non-payable order #${orderId} (status: ${current?.status ?? "unknown"})`,
+      link: orderPagePath(orderId),
+      checked: false,
+    }).catch((err) =>
+      console.error("[PayPal] failed to alert admin on capture conflict", err),
+    );
     return {
       success: false,
       message:
@@ -506,12 +536,15 @@ async function getOutOfStockProducts(productIds: number[]) {
     if (product.stocktype === ProductStockType.stock) {
       if ((product.stock ?? 0) <= 0) isOutStock = true;
     }
-    //Variant stock type
+    //Variant stock type: out of stock only when all tracked stock entries are depleted
     else {
-      const hasOOSStockvalue = product.Stock.some((s) =>
-        s.Stockvalue.some((sv) => sv.qty <= 0),
-      );
-      if (hasOOSStockvalue) isOutStock = true;
+      const allStockValues = product.Stock.flatMap((s) => s.Stockvalue);
+      if (
+        allStockValues.length > 0 &&
+        allStockValues.every((sv) => sv.qty <= 0)
+      ) {
+        isOutStock = true;
+      }
     }
 
     // Variant with qty field, and option_value items with qty

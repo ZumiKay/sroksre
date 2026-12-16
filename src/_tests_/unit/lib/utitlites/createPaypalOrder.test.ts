@@ -231,12 +231,20 @@ describe("createPaypalOrder", () => {
       expect(result.status).toBe(200);
     });
 
-    it("binds the PayPal order ID to the local unpaid order", async () => {
+    it("binds the PayPal order ID and snapshots paypalAmount on the local unpaid order", async () => {
       await createPaypalOrder(ORDER_ID);
 
       expect(mockPrisma.orders.updateMany).toHaveBeenCalledWith({
         where: { id: ORDER_ID, status: Allstatus.unpaid },
-        data: { paypalOrderId: "PAYPAL-ORDER-123" },
+        data: {
+          paypalOrderId: "PAYPAL-ORDER-123",
+          price: expect.objectContaining({
+            subtotal: 20,
+            shipping: 5,
+            total: 25,
+            paypalAmount: { currency_code: "USD", value: "25.00" },
+          }),
+        },
       });
     });
 
@@ -264,8 +272,11 @@ describe("createPaypalOrder", () => {
 
       const result = await createPaypalOrder(ORDER_ID);
 
-      expect(result.success).toBe(true);
+      expect(result.success).toBe(false);
       expect(result.status).toBe(422);
+      expect(result.message).toBe(
+        "Unable to create PayPal payment, please try again.",
+      );
       expect(mockPrisma.orders.updateMany).not.toHaveBeenCalled();
     });
 

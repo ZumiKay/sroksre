@@ -62,10 +62,10 @@ export const DeleteImageTempForCurrentUser = async (delStorage?: boolean) => {
       storageCleanup,
     };
   } catch (error) {
-    console.log("Cleanup error:", error);
+    console.error("Cleanup error:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: "Cleanup failed",
     };
   }
 };

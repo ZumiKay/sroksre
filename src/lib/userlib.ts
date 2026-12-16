@@ -421,7 +421,8 @@ export const userlogin = async (
       return { success: false, message: "Email is required" };
     }
 
-    const identifier = credential.email;
+    const normalizedEmail = credential.email.trim().toLowerCase();
+    const identifier = normalizedEmail;
 
     // Check if account is locked
     const lockStatus = await checkAccountLockStatus(identifier);
@@ -434,7 +435,7 @@ export const userlogin = async (
     }
 
     const user = await Prisma.user.findUnique({
-      where: { email: credential.email },
+      where: { email: normalizedEmail },
       select: { id: true, password: true, role: true, totpEnabledAt: true },
     });
 
@@ -589,12 +590,26 @@ export const handleCheckandRegisterUser = async ({
   data: RegisterUser;
 }): Promise<AuthReturnType> => {
   try {
+    const normalizedEmail = data.email.trim().toLowerCase();
     const existingUser = await Prisma.user.findUnique({
-      where: { email: data.email },
-      select: { id: true, role: true, email: true },
+      where: { email: normalizedEmail },
+      select: { id: true, role: true, email: true, oauthId: true, type: true },
     });
 
     if (existingUser) {
+      // Never silently bind an OAuth login onto a password-only account or
+      // a different OAuth provider.
+      if (
+        !existingUser.oauthId ||
+        (data.oauthId && existingUser.oauthId !== data.oauthId) ||
+        (data.type && existingUser.type && existingUser.type !== data.type)
+      ) {
+        return {
+          success: false,
+          message: "Account already exists with a different sign-in method",
+        };
+      }
+
       return {
         success: true,
         data: {
@@ -606,6 +621,7 @@ export const handleCheckandRegisterUser = async ({
     const createdUser = await Prisma.user.create({
       data: {
         ...data,
+        email: normalizedEmail,
         password: hashPassword(data.password),
       },
       select: { id: true, role: true, email: true },
@@ -619,7 +635,7 @@ export const handleCheckandRegisterUser = async ({
       },
     };
   } catch (error) {
-    console.log("Register user error:", error);
+    console.error("Register user error:", error);
     return {
       success: false,
       message: "Error occurred",
@@ -641,8 +657,9 @@ export const getOAuthInfo = async (
   role: Role;
 } | null> => {
   try {
+    const normalizedEmail = email.trim().toLowerCase();
     const user = await Prisma.user.findFirst({
-      where: { OR: [{ email }, { oauthId }] },
+      where: { oauthId, email: normalizedEmail },
       select: { id: true, oauthId: true, role: true },
     });
 

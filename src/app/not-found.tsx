@@ -27,8 +27,26 @@ export default async function NotFound() {
         </h1>
         <h3 className="text-xl font-light w-full h-fit">
           <strong className="font-semibold">404 Error</strong> - There is no
-          such page. If this is a mistakes please contact us
+          such page. If this is a mistake, please{" "}
+          <Link href="/contact" className="text-blue-600 underline">
+            contact us
+          </Link>
+          .
         </h3>
+        <div className="flex gap-3 pt-2">
+          <Link
+            href="/"
+            className="px-5 py-2.5 rounded-lg bg-incart text-white hover:opacity-90 font-medium"
+          >
+            Back to Home
+          </Link>
+          <Link
+            href="/product?all=1"
+            className="px-5 py-2.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 font-medium"
+          >
+            Browse Products
+          </Link>
+        </div>
       </div>
     </div>
   );

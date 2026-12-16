@@ -153,5 +153,7 @@ export const getPolicyById = async (id: number) => {
     },
   });
 
-  return { ...result, showtype: result?.showtype?.split(",") };
+  if (!result) return null;
+
+  return { ...result, showtype: result.showtype?.split(",") };
 };

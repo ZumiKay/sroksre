@@ -6,6 +6,7 @@ import { calculateDiscountProductPrice } from "@/src/lib/utilities";
 import { CheckCart, Checkwishlist } from "./action";
 import { ProductState } from "@/src/types/product.type";
 import { syncExpiredPromotions } from "@/src/lib/promotion";
+import { releaseExpiredCheckoutsIfDue } from "@/src/app/checkout/stock";
 
 interface Policytype {
   id: number;
@@ -18,7 +19,7 @@ interface Policytype {
 }
 
 export async function GetProductDetailById(pid: string) {
-  await syncExpiredPromotions();
+  await Promise.all([syncExpiredPromotions(), releaseExpiredCheckoutsIfDue()]);
   const id = parseInt(pid, 10);
 
   try {

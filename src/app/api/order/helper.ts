@@ -5,6 +5,10 @@ import {
 } from "@/src/types/order.type";
 import { VariantValueObjType } from "@/src/types/product.type";
 import { shippingtype } from "../../component/Modals/User";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { siteUrl as siteUrlFor } from "@/src/lib/siteUrl";
+import { ICON_PNG_PATH } from "@/src/lib/brand";
 import { PDFDocument, rgb, StandardFonts, PDFFont } from "pdf-lib";
 
 // ─── Page constants ───────────────────────────────────────────────────────────
@@ -34,13 +38,30 @@ const C_RED = rgb(0.8, 0.18, 0.18);
 
 // ─── Logo ─────────────────────────────────────────────────────────────────────
 
+let cachedLogoBytes: ArrayBuffer | null = null;
+
 const getLogo = async (): Promise<ArrayBuffer | null> => {
-  const url =
-    "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo3.png?alt=media&token=e9bda37b-3cc7-400b-9680-01d3b2bf2064";
+  if (cachedLogoBytes) return cachedLogoBytes;
+
+  // Prefer a local bundled PNG (no external network dependency) if present.
   try {
-    const res = await fetch(url);
+    const localPath = path.join(process.cwd(), "public", ICON_PNG_PATH);
+    const buf = await readFile(localPath);
+    cachedLogoBytes = buf.buffer.slice(
+      buf.byteOffset,
+      buf.byteOffset + buf.byteLength,
+    );
+    return cachedLogoBytes;
+  } catch {
+    // Fall back to remote logo with a strict timeout, cached in memory.
+  }
+
+  const url = siteUrlFor(ICON_PNG_PATH);
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
-    return await res.arrayBuffer();
+    cachedLogoBytes = await res.arrayBuffer();
+    return cachedLogoBytes;
   } catch {
     return null;
   }
@@ -195,7 +216,7 @@ export const generateInvoicePdf = async (Order: GenerateInvoicePdf) => {
     font: fontBold,
     color: C_WHITE,
   });
-  page.drawText("SrokSre", {
+  page.drawText("Duskest Store", {
     x: titleX,
     y: PAGE_H - HEADER_H + 18,
     size: 11,
@@ -211,7 +232,7 @@ export const generateInvoicePdf = async (Order: GenerateInvoicePdf) => {
   const infoLineH = 14;
 
   // Left: company contact
-  page.drawText("SrokSre", {
+  page.drawText("Duskest Store", {
     x: ML,
     y,
     size: 11,

@@ -12,7 +12,7 @@ import { Metadata } from "next";
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Metadata {
   return {
-    title: "Contact | SrokSre",
+    title: "Contact | Duskest Store",
     description:
       "Ask question , send inquiry to us through email from the form",
     alternates: { canonical: "/contact" },

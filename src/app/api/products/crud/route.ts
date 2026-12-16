@@ -6,36 +6,50 @@ import {
   updateProductData,
 } from "@/src/lib/adminlib";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 
 import { NextRequest } from "next/server";
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const { createdproduct } = await req.json();
 
   const created = await CreateProduct(createdproduct);
   if (created.success) {
     return Response.json({ data: { id: created.id } }, { status: 200 });
   } else {
-    return Response.json({ message: created.error }, { status: 500 });
+    console.error("CreateProduct failed:", created.error);
+    return Response.json({ message: "Failed to create product" }, { status: 500 });
   }
 }
 export async function PUT(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: updateProductData = await req.json();
   const updated = await EditProduct(data);
   if (updated.success) {
-    console.dir({ updated }, { depth: null });
     return Response.json(
       { message: "Product Updated", data: updated },
       { status: 200 },
     );
   } else {
+    console.error("EditProduct failed:", updated.error);
     return Response.json(
-      { message: updated.error, ...updated },
+      { message: "Failed to update product" },
       { status: 500 },
     );
   }
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const data: {
     id: number;
     variantsectionIds?: Array<number>;
@@ -83,6 +97,10 @@ export async function DELETE(req: NextRequest) {
   }
 }
 export async function GET() {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   const product = await Prisma.products.findMany({});
 
   return Response.json({ data: product.length }, { status: 200 });

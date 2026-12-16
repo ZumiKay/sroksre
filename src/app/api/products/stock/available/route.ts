@@ -3,6 +3,7 @@ import Prisma from "@/src/lib/prisma";
 import { Stocktype } from "@/src/types/product.type";
 import { calculateAvailableQuantity } from "./helper";
 import { isVariantActive } from "@/src/lib/variantCondition";
+import { releaseExpiredCheckoutsIfDue } from "@/src/app/checkout/stock";
 
 interface RequestBody {
   productId: number;
@@ -44,6 +45,9 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    // Count stock held by expired checkouts as available again.
+    await releaseExpiredCheckoutsIfDue();
 
     // Optimized query: First check if product exists and get required variants
     const product = await Prisma.products.findUnique({

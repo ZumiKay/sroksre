@@ -41,27 +41,58 @@ export interface PaypalResult {
   tokenError?: boolean;
 }
 
+const PAYPAL_TIMEOUT_MS = 15_000;
+
+let cachedToken: { key: string; token: string; expiresAt: number } | null =
+  null;
+
+export const clearPaypalTokenCache = () => {
+  cachedToken = null;
+};
+
 export const generateAccessToken = async (): Promise<string | null> => {
   const paypal_id = process.env.NEXT_PUBLIC_PAYPAL_ID as string;
   const paypal_secret = process.env.PAYPAL_KEY as string;
+  const base = process.env.PAYPAL_BASE as string;
+  const cacheKey = `${base}:${paypal_id}`;
+
+  if (
+    cachedToken &&
+    cachedToken.key === cacheKey &&
+    cachedToken.expiresAt > Date.now()
+  ) {
+    return cachedToken.token;
+  }
 
   try {
     const auth = Buffer.from(paypal_id + ":" + paypal_secret).toString(
       "base64",
     );
-    const response = await fetch(`${process.env.PAYPAL_BASE}/v1/oauth2/token`, {
+    const response = await fetch(`${base}/v1/oauth2/token`, {
       method: "POST",
       body: "grant_type=client_credentials",
       headers: {
         Authorization: `Basic ${auth}`,
       },
+      signal: AbortSignal.timeout(PAYPAL_TIMEOUT_MS),
     });
     if (!response.ok) {
       console.error("[PayPal] token request failed:", response.status);
       return null;
     }
     const data = await response.json();
-    return typeof data.access_token === "string" ? data.access_token : null;
+    if (typeof data.access_token !== "string") return null;
+
+    // Cache when PayPal supplies an expiry (typically ~9 hours), leaving a 60s buffer.
+    if (typeof data.expires_in === "number" && data.expires_in > 60) {
+      cachedToken = {
+        key: cacheKey,
+        token: data.access_token,
+        expiresAt: Date.now() + (data.expires_in - 60) * 1000,
+      };
+    }
+
+    return data.access_token;
   } catch (error) {
     console.error("Failed to generate Access Token:", error);
     return null;
@@ -91,6 +122,7 @@ const paypalRequest = async (
       ...(init.requestId ? { "PayPal-Request-Id": init.requestId } : {}),
     },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    signal: AbortSignal.timeout(PAYPAL_TIMEOUT_MS),
   });
 
   const data = (await response.json().catch(() => ({}))) as PaypalOrderResponse;

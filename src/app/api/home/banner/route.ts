@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { extractQueryParams } from "../../banner/route";
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { removeSpaceAndToLowerCase } from "@/src/lib/utilities";
 import { ContainerType } from "@/src/app/severactions/containeraction";
 
@@ -10,11 +11,22 @@ interface paramsType {
   take?: string;
 }
 export async function GET(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const url = req.url.toString();
     const param = extractQueryParams(url);
     const { q, take, ty } = param as paramsType;
-    const takeInt = parseInt(take ?? "5");
+    const parsedTake = parseInt(take ?? "5", 10);
+    const takeInt =
+      Number.isFinite(parsedTake) && parsedTake > 0
+        ? Math.min(parsedTake, 100)
+        : 5;
     const banner = await Prisma.banner.findMany({
       where: {
         name: q

@@ -5,30 +5,33 @@ import { Allstatus } from "@/src/types/order.type";
 import { pushAdminNotification } from "@/src/lib/socketAuth";
 import { orderPagePath } from "@/src/lib/siteUrl";
 
-/** Notify the store admin. */
+/** Notify all store admins. */
 export const SaveNotification = async (
   data: NotificationType,
 ): Promise<ActionReturnType> => {
-  const user = await Prisma.user.findFirst({ where: { role: "ADMIN" } });
+  const admins = await Prisma.user.findMany({
+    where: { role: "ADMIN" },
+    select: { id: true },
+  });
 
-  if (!user) {
+  if (admins.length === 0) {
     return { success: false };
   }
 
   try {
-    await Prisma.notification.create({
-      data: {
+    await Prisma.notification.createMany({
+      data: admins.map((admin) => ({
         type: data.type,
         content: data.content,
-        userid: user.id,
+        userid: admin.id,
         link: data.link,
-      },
+      })),
     });
     // Live alert for admins who are online; saved either way
     await pushAdminNotification(data);
     return { success: true };
   } catch (error) {
-    console.log("Notify", error);
+    console.error("Notify admin failed:", error);
     return { success: false, message: "Error Occured" };
   }
 };

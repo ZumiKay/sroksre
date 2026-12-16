@@ -10,6 +10,7 @@ import {
   sendPasswordResetEmail,
   sendVerificationCodeEmail,
 } from "@/src/lib/verificationEmail";
+import { consumeRateLimit, getClientIp } from "@/src/lib/rateLimit";
 
 const requestSchema = z.object({
   email: z.email(),
@@ -23,13 +24,27 @@ const RESET_SENT_MESSAGE =
  * Send a sign-up code or a password reset link by email.
  */
 export async function POST(request: NextRequest) {
+  const rl = await consumeRateLimit("vfy", getClientIp(request.headers), {
+    maxAttempts: 10,
+    windowMinutes: 15,
+  });
+  if (!rl.allowed) {
+    return Response.json(
+      {
+        message: `Too many requests. Try again in ${rl.retryAfterMinutes ?? 15} minute(s).`,
+      },
+      { status: 429 },
+    );
+  }
+
   const parsed = requestSchema.safeParse(
     await request.json().catch(() => null),
   );
   if (!parsed.success) {
     return Response.json({ message: "Invalid email" }, { status: 400 });
   }
-  const { email, type } = parsed.data;
+  const email = parsed.data.email.trim().toLowerCase();
+  const { type } = parsed.data;
 
   try {
     const user = await Prisma.user.findUnique({

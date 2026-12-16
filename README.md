@@ -1,4 +1,4 @@
-# SrokSre — Online Store
+# Duskest Store — Online Store
 
 A full-stack e-commerce platform built with Next.js 16 and React 19. Supports product variants, PayPal payments, an admin dashboard, multi-device session management, real-time notifications, and PDF invoice generation.
 

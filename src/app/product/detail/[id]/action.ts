@@ -108,7 +108,7 @@ export async function CheckCart(
             user_id: user.userId,
           },
           {
-            status: Allstatus.incart || Allstatus.unpaid,
+            status: { in: [Allstatus.incart, Allstatus.unpaid] },
           },
         ],
       },

@@ -1,11 +1,17 @@
-"use server";
-
 import Prisma from "@/src/lib/prisma";
+import { requireAdmin } from "@/src/lib/session";
 import { VariantSectionType } from "@/src/types/product.type";
 import { NextResponse } from "next/server";
 
 // POST - Create variant section
 export async function POST(req: Request) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const data = (await req.json()) as unknown as VariantSectionType;
 
@@ -87,12 +93,11 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (error) {
-    console.log("POST /api/products/variant error:", error);
+    console.error("POST /api/products/variant error:", error);
     return NextResponse.json(
       {
         success: false,
         message: "Failed to create variant section",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 },
     );
@@ -101,6 +106,13 @@ export async function POST(req: Request) {
 
 // PUT - Update variant section
 export async function PUT(req: Request) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const data = (await req.json()) as unknown as VariantSectionType & {
       id: number;
@@ -203,12 +215,11 @@ export async function PUT(req: Request) {
       { status: 200 },
     );
   } catch (error) {
-    console.log("PUT /api/products/variant error:", error);
+    console.error("PUT /api/products/variant error:", error);
     return NextResponse.json(
       {
         success: false,
         message: "Failed to update variant section",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 },
     );
@@ -217,6 +228,13 @@ export async function PUT(req: Request) {
 
 // DELETE - Delete variant section
 export async function DELETE(req: Request) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: 403 },
+    );
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
@@ -289,12 +307,11 @@ export async function DELETE(req: Request) {
       { status: 200 },
     );
   } catch (error) {
-    console.log("DELETE /api/products/variant error:", error);
+    console.error("DELETE /api/products/variant error:", error);
     return NextResponse.json(
       {
         success: false,
         message: "Failed to delete variant section",
-        error: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 },
     );

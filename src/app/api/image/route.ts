@@ -1,9 +1,14 @@
+import { requireAdmin } from "@/src/lib/session";
 import { DeleteImageFromStorage } from "@/src/lib/utilities";
 import { NextRequest } from "next/server";
 interface Deleteimagedata {
   names: Array<string>;
 }
 export async function DELETE(req: NextRequest) {
+  if (!(await requireAdmin())) {
+    return Response.json({ message: "Unauthorized" }, { status: 403 });
+  }
+
   try {
     const data: Deleteimagedata = await req.json();
     if (!data) {

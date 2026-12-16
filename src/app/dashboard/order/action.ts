@@ -51,12 +51,17 @@ export const updateOrderStatus = async (
 
     // Send email notification unless the order is being abandoned. The email
     // is rendered here from the database; the browser never supplies HTML.
+    // Email failures are logged without failing the already-committed status update.
     if (status !== Allstatus.abandoned) {
-      const order = await getCheckoutdata(id);
-      if (order?.user?.email) {
-        const { html } = await renderOrderReceiptHtml({ ...order, status });
-        const subject = `Your order #${id.slice(0, 8).toUpperCase()} has been updated to ${status}`;
-        await SendOrderEmail(OrderReciptEmail(html), order.user.email, subject);
+      try {
+        const order = await getCheckoutdata(id);
+        if (order?.user?.email) {
+          const { html } = await renderOrderReceiptHtml({ ...order, status });
+          const subject = `Your order #${id.slice(0, 8).toUpperCase()} has been updated to ${status}`;
+          await SendOrderEmail(OrderReciptEmail(html), order.user.email, subject);
+        }
+      } catch (emailError) {
+        console.error("[Order] status update email failed:", id, emailError);
       }
     }
 

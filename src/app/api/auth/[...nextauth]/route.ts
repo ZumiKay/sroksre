@@ -120,24 +120,49 @@ export const authOptions: NextAuthOptions = {
 
   //Callback
   callbacks: {
-    async signIn({ user, account }): Promise<boolean | string> {
+    async signIn({ user, account, profile }): Promise<boolean | string> {
       // Handle OAuth authentication (Google, Discord)
       if (account?.provider !== "credentials" && user.email && user.name) {
+        const oauthProfile = profile as
+          | { email_verified?: boolean; verified?: boolean }
+          | undefined;
+        const emailVerified =
+          account?.provider === "google"
+            ? oauthProfile?.email_verified === true
+            : account?.provider === "discord"
+              ? oauthProfile?.verified === true
+              : false;
+
+        if (!emailVerified) {
+          return "/account?error=OAuthEmailNotVerified";
+        }
+
+        const normalizedEmail = user.email.trim().toLowerCase();
+
         // Admins must sign in with password + two-factor code. Without this,
         // anyone who gets into the admin's Google or Discord account would
         // get full admin access.
         const existing = await Prisma.user.findUnique({
-          where: { email: user.email },
-          select: { role: true },
+          where: { email: normalizedEmail },
+          select: { role: true, oauthId: true, type: true },
         });
         if (existing?.role === "ADMIN") {
           return "/account?error=AdminPasswordLogin";
+        }
+        // Never silently link an OAuth sign-in onto a credentials-only account
+        // or an account registered with a different OAuth provider.
+        if (
+          existing &&
+          (!existing.oauthId ||
+            (existing.type && existing.type !== account?.provider))
+        ) {
+          return "/account?error=OAuthAccountNotLinked";
         }
 
         const result = await handleCheckandRegisterUser({
           data: {
             firstname: user.name,
-            email: user.email,
+            email: normalizedEmail,
             password: generateRandomPassword(),
             type: account?.provider,
             oauthId: user.id,
@@ -145,7 +170,7 @@ export const authOptions: NextAuthOptions = {
         });
 
         if (!result.success) {
-          console.log("Failed to register OAuth user:", user.email);
+          console.error("Failed to register OAuth user:", normalizedEmail);
           return false;
         }
       }

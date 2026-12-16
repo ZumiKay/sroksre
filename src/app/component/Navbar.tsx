@@ -20,7 +20,7 @@ import {
   faLayerGroup,
 } from "@fortawesome/free-solid-svg-icons";
 import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import Logo from "../../../public/Image/Logo.svg";
+import Logo from "../../../public/Image/duskest-logo.svg";
 import Menu from "../../../public/Image/Menu.svg";
 import Search from "../../../public/Image/Search.svg";
 import Cart from "../../../public/Image/cart.svg";

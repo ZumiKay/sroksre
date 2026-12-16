@@ -1,9 +1,11 @@
 "use client";
 import { TextField } from "@mui/material";
 import PrimaryButton from "../component/Button";
-import { ChangeEvent, SubmitEvent, useState } from "react";
+import { ChangeEvent, SubmitEvent, useRef, useState } from "react";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { contacttype, SendInquiry } from "./action";
-import { successToast } from "../component/Loading";
+import { errorToast, successToast } from "../component/Loading";
+import TurnstileContainer from "../component/TurnstileComponent";
 
 export const ContactForm = ({
   email,
@@ -12,31 +14,48 @@ export const ContactForm = ({
   email?: string;
   fullname?: string;
 }) => {
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
   const [contactdata, setcontact] = useState<contacttype>({
     email: email ?? "",
     fullname: fullname ?? "",
     orderid: "",
     subject: "",
     message: "",
+    captcha: null,
   });
 
   const [loading, setloading] = useState(false);
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setloading(true);
+    if (!contactdata.captcha) {
+      errorToast("Please complete the captcha verification");
+      return;
+    }
 
-    if (contactdata) {
+    setloading(true);
+    try {
       const send = SendInquiry.bind(null, contactdata);
       const makereq = await send();
+      turnstileRef.current?.reset();
+
+      if (!makereq.success) {
+        errorToast(makereq.message);
+        setcontact((prev) => ({ ...prev, captcha: null }));
+        return;
+      }
+
       successToast(makereq.message);
+      setcontact({
+        orderid: "",
+        fullname: fullname ?? "",
+        email: email ?? "",
+        subject: "",
+        message: "",
+        captcha: null,
+      });
+    } finally {
+      setloading(false);
     }
-    setloading(false);
-    setcontact({
-      fullname: "",
-      email: "",
-      subject: "",
-      message: "",
-    });
   };
 
   const handleChange = (
@@ -56,10 +75,10 @@ export const ContactForm = ({
       <p>Once Inquiry is sent we will get back to you through email.</p>
       <TextField
         type="text"
-        placeholder="Order Name"
+        placeholder="Order ID (optional)"
         label="Order Id"
         name="orderid"
-        value={contactdata?.orderid}
+        value={contactdata?.orderid ?? ""}
         onChange={handleChange}
       />
       <TextField
@@ -68,7 +87,7 @@ export const ContactForm = ({
         label="Full name"
         name="fullname"
         onChange={handleChange}
-        value={contactdata?.fullname}
+        value={contactdata?.fullname ?? ""}
         required
       />
       <TextField
@@ -77,7 +96,7 @@ export const ContactForm = ({
         label="Email"
         name="email"
         onChange={handleChange}
-        value={contactdata?.email}
+        value={contactdata?.email ?? ""}
         required
       />
       <TextField
@@ -85,25 +104,34 @@ export const ContactForm = ({
         placeholder="Request Refund , Order Problem, Shipping Problem"
         label="Subject"
         name="subject"
-        value={contactdata?.subject}
+        value={contactdata?.subject ?? ""}
         onChange={handleChange}
         required
       />
 
       <textarea
         placeholder="Message"
-        value={contactdata?.message}
+        value={contactdata?.message ?? ""}
         name="message"
         className="border-2 border-gray-400 min-h-25 p-1"
         onChange={handleChange}
         required
       />
 
+      <div className="w-full flex justify-start">
+        <TurnstileContainer
+          ref={turnstileRef}
+          setcaptchaValue={(value) =>
+            setcontact((prev) => ({ ...prev, captcha: value }))
+          }
+        />
+      </div>
+
       <PrimaryButton
         type="submit"
         status={loading ? "loading" : "authenticated"}
         text="Submit"
-        disable={!contactdata}
+        disable={!contactdata || !contactdata.captcha}
         radius="10px"
       />
     </form>
