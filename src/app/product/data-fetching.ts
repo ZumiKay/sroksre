@@ -395,10 +395,10 @@ export const fetchCategoryMetadata = async (
   search?: string,
   all?: string,
 ) => {
-  let title = "SrokSre - Shop Quality Products Online";
+  let title = "Duskest Store - Shop Quality Products Online";
   let description =
-    "Discover amazing products at SrokSre. Browse our wide selection of quality items with great deals and fast shipping.";
-  const keywords: string[] = ["SrokSre", "online shopping", "quality products"];
+    "Discover amazing products at Duskest Store. Browse our wide selection of quality items with great deals and fast shipping.";
+  const keywords: string[] = ["Duskest Store", "online shopping", "quality products"];
   let parentCateName = "";
   let childCateName = "";
   let imageUrl = "";
@@ -428,10 +428,10 @@ export const fetchCategoryMetadata = async (
     });
 
     if (promotion) {
-      title = `${promotion.name} - Special Promotion | SrokSre`;
+      title = `${promotion.name} - Special Promotion | Duskest Store`;
       description =
         promotion.description ||
-        `Shop ${promotion.name} at SrokSre. Limited time offers on quality products.`;
+        `Shop ${promotion.name} at Duskest Store. Limited time offers on quality products.`;
       keywords.push(promotion.name.toLowerCase(), "promotion", "sale", "deals");
 
       // Get image from banner or first product
@@ -521,23 +521,23 @@ export const fetchCategoryMetadata = async (
       .filter(Boolean)
       .join(" - ");
     if (categoryPath) {
-      title = `${categoryPath} | SrokSre`;
+      title = `${categoryPath} | Duskest Store`;
       if (!description || description === "") {
-        description = `Shop ${categoryPath} at SrokSre. Browse our collection of quality products with competitive prices and fast delivery.`;
+        description = `Shop ${categoryPath} at Duskest Store. Browse our collection of quality products with competitive prices and fast delivery.`;
       }
     }
   }
   // Handle search
   else if (search) {
-    title = `Search: "${search}" | SrokSre`;
-    description = `Search results for "${search}". Find the best products matching your search at SrokSre.`;
+    title = `Search: "${search}" | Duskest Store`;
+    description = `Search results for "${search}". Find the best products matching your search at Duskest Store.`;
     keywords.push("search", search.toLowerCase());
   }
   // Handle all products
   else if (all) {
-    title = "All Products | SrokSre";
+    title = "All Products | Duskest Store";
     description =
-      "Browse all products available at SrokSre. Discover amazing deals on quality items across all categories.";
+      "Browse all products available at Duskest Store. Discover amazing deals on quality items across all categories.";
     keywords.push("all products", "catalog", "browse");
   }
 
@@ -554,7 +554,7 @@ export const fetchCategoryMetadata = async (
       title,
       description,
       type: "website" as const,
-      siteName: "SrokSre",
+      siteName: "Duskest Store",
       ...(imageUrl && {
         images: [
           {

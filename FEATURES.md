@@ -1,8 +1,8 @@
-# SrokSre E-Commerce Platform - Feature Documentation
+# Duskest Store E-Commerce Platform - Feature Documentation
 
 ## Overview
 
-SrokSre is a full-stack e-commerce platform built with Next.js 16, featuring advanced session management, role-based access control, and comprehensive order management capabilities.
+Duskest Store is a full-stack e-commerce platform built with Next.js 16, featuring advanced session management, role-based access control, and comprehensive order management capabilities.
 
 ---
 

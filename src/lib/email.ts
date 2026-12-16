@@ -32,7 +32,7 @@ export const SendOrderEmail = async (
   try {
     const transporter = createMailTransporter();
     const mailoptions = {
-      from: `SrokSre <${process.env.EMAIL}>`,
+      from: `Duskest Store <${process.env.EMAIL}>`,
       to: `<${to}>`,
       subject: subject,
       html: html,
@@ -71,7 +71,7 @@ export const handleEmail = async (data: Emaildata) => {
   const transporter = createMailTransporter();
 
   const mailoptions = {
-    from: data.from ? data.from : `SrokSre <${process.env.EMAIL}>`,
+    from: data.from ? data.from : `Duskest Store <${process.env.EMAIL}>`,
     to: `<${data.to}>`,
     ...(data.replyTo ? { replyTo: data.replyTo } : {}),
     subject: data.subject,

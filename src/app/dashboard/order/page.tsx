@@ -45,7 +45,7 @@ import { Allstatus } from "@/src/types/order.type";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Order Management | SrokSre Dashboard",
+  title: "Order Management | Duskest Store Dashboard",
   description: "Manage and track all orders in your system",
 };
 

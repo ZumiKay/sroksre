@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Logo from "../../../public/Image/Logo.svg";
+import Logo from "../../../public/Image/duskest-logo.svg";
 import Link from "next/link";
 import { getPolicesByPage } from "../api/policy/route";
 
@@ -16,7 +16,9 @@ function FooterColumn({
   if (links.length === 0) return null;
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-900">{title}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-900">
+        {title}
+      </h3>
       <ul className="flex flex-col gap-3">
         {links.map((link) => (
           <li key={link.href}>
@@ -39,11 +41,16 @@ export default async function Footer() {
         <div className="footer__body grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10">
           {/* Brand */}
           <div className="footer__header col-span-2 md:col-span-1 flex flex-col gap-4">
-            <Link href="/" aria-label="Srok Sre home" className="w-fit">
-              <Image className="logo w-24 h-auto object-contain" alt="Srok Sre" src={Logo} />
+            <Link href="/" aria-label="Duskest Store home" className="w-fit">
+              <Image
+                className="logo w-24 h-auto object-contain"
+                alt="Duskest Store"
+                src={Logo}
+              />
             </Link>
             <p className="text-sm text-slate-600 leading-relaxed max-w-xs">
-              Your trusted online store for quality products. Shop the latest collections.
+              Your trusted online store for quality products. Shop the latest
+              collections.
             </p>
           </div>
 
@@ -73,7 +80,7 @@ export default async function Footer() {
         </div>
 
         <div className="mt-12 pt-6 border-t border-slate-300/70 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Srok Sre. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Duskest Store. All rights reserved.</p>
         </div>
       </div>
       {/* Room for the cookie banner so it doesn't cover the footer */}

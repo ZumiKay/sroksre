@@ -452,7 +452,7 @@ function RecoveryCodes({
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "sroksre-recovery-codes.txt";
+    a.download = "duskest-store-recovery-codes.txt";
     a.click();
     URL.revokeObjectURL(url);
   };

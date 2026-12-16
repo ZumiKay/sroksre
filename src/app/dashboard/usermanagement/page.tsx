@@ -355,7 +355,7 @@ export default function UsermanagementPage() {
 
   return (
     <>
-      <title>User Management | SrokSre</title>
+      <title>User Management | Duskest Store</title>
       <main className="usermanagement_container relative w-full min-h-screen bg-gray-50 p-5 md:p-8">
         {loading && <ContainerLoading />}
 

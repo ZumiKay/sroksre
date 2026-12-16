@@ -61,7 +61,7 @@ export async function generateMetadata({
   const title = product.name;
   const description = `${product.name} ${
     product.parentcateogries?.name ?? ""
-  } ${product.childcategories?.name ?? ""} at SrokSre online store`;
+  } ${product.childcategories?.name ?? ""} at Duskest Store`;
   const coverUrl = product.covers?.[0]?.url;
 
   return {

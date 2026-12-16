@@ -891,7 +891,7 @@ export default function Inventory() {
 
   return (
     <>
-      <title>Inventory Management | SrokSre</title>
+      <title>Inventory Management | Duskest Store</title>
       {/* Day JS Provider  */}
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         {/* Action modals */}

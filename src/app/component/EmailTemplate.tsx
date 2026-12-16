@@ -8,6 +8,7 @@ import {
 } from "@/src/types/order.type";
 import { VariantValueObjType } from "@/src/types/product.type";
 import { orderPagePath, siteUrl } from "@/src/lib/siteUrl";
+import { LOGO_PNG_PATH, STORE_NAME } from "@/src/lib/brand";
 
 const isOrderSelectedVariantType = (
   details: unknown,
@@ -114,15 +115,15 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
               }}
             >
               <img
-                src="https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo3.png?alt=media&token=e9bda37b-3cc7-400b-9680-01d3b2bf2064"
-                width="120"
+                src={siteUrl(LOGO_PNG_PATH)}
+                width="180"
                 height="auto"
                 title="Logo"
-                alt="SrokSre Logo"
+                alt={STORE_NAME}
                 style={{
                   display: "block",
                   margin: "0 auto",
-                  maxWidth: "120px",
+                  maxWidth: "180px",
                   height: "auto",
                 }}
               />
@@ -474,7 +475,7 @@ export function OrderReceiptTemplate({ order, isAdmin }: OerderEmailProps) {
               }}
             >
               <p style={{ margin: "0" }}>
-                © {new Date().getFullYear()} SrokSre. All rights reserved.
+                © {new Date().getFullYear()} Duskest Store. All rights reserved.
               </p>
             </td>
           </tr>
@@ -997,10 +998,10 @@ export function CredentialEmail({
           <tr>
             <td style={styles.tableCell}>
               <img
-                src="https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo3.png?alt=media&token=e9bda37b-3cc7-400b-9680-01d3b2bf2064"
-                width="100"
+                src={siteUrl(LOGO_PNG_PATH)}
+                width="180"
                 height="auto"
-                alt="Logo"
+                alt={STORE_NAME}
                 style={{
                   display: "block",
                   margin: "auto",
@@ -1032,7 +1033,7 @@ export function CredentialEmail({
           </tr>
           <tr>
             <td style={styles.footerText}>
-              <span>All rights reserved © SrokSre</span>
+              <span>All rights reserved © Duskest Store</span>
             </td>
           </tr>
         </tbody>

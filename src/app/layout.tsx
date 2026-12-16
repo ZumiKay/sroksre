@@ -10,6 +10,7 @@ import "../lib/fontawesome";
 import "./globals.css";
 import "react-toastify/ReactToastify.css";
 import Provider from "./provider";
+import { ICON_PNG_PATH, SHARE_IMAGE_PATH, STORE_NAME } from "../lib/brand";
 const prompt = Prompt({
   weight: ["100", "200", "300", "400", "500", "600", "700", "800", "900"],
   subsets: ["latin"],
@@ -22,20 +23,19 @@ export const viewport: Viewport = {
   // Android Chrome: shrink the layout viewport when the keyboard opens so
   // fixed/dvh elements (modals) resize instead of being covered.
   interactiveWidget: "resizes-content",
-  themeColor: "#ffffff",
+  themeColor: "#708090",
 };
 
 export const metadata: Metadata = {
   title: {
-    default: "Srok Sre - Online Store",
-    template: "%s | Srok Sre",
+    default: `${STORE_NAME} - Online Store`,
+    template: `%s | ${STORE_NAME}`,
   },
-  description:
-    "Srok Sre - Your trusted online store for quality products. Shop the latest collections and enjoy seamless shopping experience.",
-  keywords: ["online store", "e-commerce", "shopping", "products", "Srok Sre"],
+  description: `${STORE_NAME} - Your trusted online store for quality products. Shop the latest collections and enjoy seamless shopping experience.`,
+  keywords: ["online store", "e-commerce", "shopping", "products", STORE_NAME],
   authors: [{ name: "Zumi" }],
   creator: "Zumi",
-  publisher: "Srok Sre",
+  publisher: STORE_NAME,
   formatDetection: {
     email: false,
     address: false,
@@ -45,17 +45,17 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
   ),
   openGraph: {
-    title: "Srok Sre - Online Store",
+    title: `${STORE_NAME} - Online Store`,
     description:
       "Your trusted online store for quality products. Shop the latest collections.",
     url: "/",
-    siteName: "Srok Sre",
+    siteName: STORE_NAME,
     images: [
       {
-        url: "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo.svg?alt=media&token=5eb60253-4401-4fc9-a282-e635d132f050",
+        url: SHARE_IMAGE_PATH,
         width: 1200,
         height: 630,
-        alt: "Srok Sre Logo",
+        alt: `${STORE_NAME} logo`,
       },
     ],
     locale: "en_US",
@@ -63,12 +63,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Srok Sre - Online Store",
+    title: `${STORE_NAME} - Online Store`,
     description:
       "Your trusted online store for quality products. Shop the latest collections.",
-    images: [
-      "https://firebasestorage.googleapis.com/v0/b/sroksre-442c0.appspot.com/o/sideImage%2FLogo.svg?alt=media&token=5eb60253-4401-4fc9-a282-e635d132f050",
-    ],
+    images: [SHARE_IMAGE_PATH],
   },
   robots: {
     index: true,
@@ -81,11 +79,15 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  // Files in public/ are served from the site root.
-  // Apple touch icons must be PNG/JPG; add one (e.g. 180x180) as `apple` when ready.
+  // Files in public/ are served from the site root ("/Image/..."), never
+  // "../../public/...". Apple touch icons must be PNG, not .ico.
   icons: {
-    icon: "/Image/Logo-circle.svg",
-    shortcut: "/Image/Logo-circle.svg",
+    icon: [
+      { url: "/Image/favicon.ico", sizes: "any" },
+      { url: ICON_PNG_PATH, type: "image/png", sizes: "512x512" },
+    ],
+    apple: ICON_PNG_PATH,
+    shortcut: "/Image/favicon.ico",
   },
   verification: {
     // Add your verification tokens here

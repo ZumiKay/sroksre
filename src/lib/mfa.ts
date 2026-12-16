@@ -13,7 +13,7 @@ import Prisma from "./prisma";
  * Two-factor login with an authenticator app (TOTP, RFC 6238).
  */
 export const MFA_CONFIG = {
-  ISSUER: "SrokSre",
+  ISSUER: "Duskest Store",
   PERIOD_SECONDS: 30,
   DIGITS: 6,
   WINDOW: 1,

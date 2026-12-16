@@ -34,7 +34,7 @@ import { orderPagePath, siteUrl } from "@/src/lib/siteUrl";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Checkout | SrokSre",
+    title: "Checkout | Duskest Store",
     description: "Checkout page , payment with paypal",
   };
 }
